@@ -1,8 +1,35 @@
-import { useNavigate } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useProfile } from '../context/ProfileContext';
 import Avatar from './Avatar';
 import { Icon, Logo } from './UI';
+
+const NAV_ITEMS = [
+    { to: '/profile', label: 'Profile', icon: 'user' },
+    { to: '/folders', label: 'Folders', icon: 'folder' },
+    { to: '/tasks', label: 'Tasks', icon: 'tasks' },
+    { to: '/schedule', label: 'Schedule', icon: 'calendar' },
+];
+
+function NavItem({ to, label, icon, compact = false }) {
+    return (
+        <NavLink
+            to={to}
+            className={({ isActive }) =>
+                `flex items-center gap-3 rounded-lg text-sm font-medium transition ${
+                    compact ? 'shrink-0 px-3 py-2' : 'px-3 py-2.5'
+                } ${
+                    isActive
+                        ? 'bg-violet-500/15 text-violet-200'
+                        : 'text-slate-400 hover:bg-white/[0.04] hover:text-white'
+                }`
+            }
+        >
+            <Icon name={icon} className="size-[18px]" />
+            {label}
+        </NavLink>
+    );
+}
 
 export default function AppLayout({ children }) {
     const { user, logout } = useAuth();
@@ -17,7 +44,7 @@ export default function AppLayout({ children }) {
     return (
         <main className="min-h-screen bg-[#0c1017] text-slate-200">
             <header className="sticky top-0 z-20 border-b border-white/[0.07] bg-[#0c1017]/90 backdrop-blur">
-                <div className="mx-auto flex h-[72px] w-full max-w-5xl items-center justify-between px-5 sm:px-7">
+                <div className="mx-auto flex h-[72px] w-full max-w-7xl items-center justify-between px-5 sm:px-7">
                     <Logo />
 
                     <div className="flex min-w-0 items-center gap-4">
@@ -46,8 +73,31 @@ export default function AppLayout({ children }) {
                 </div>
             </header>
 
-            <div className="mx-auto flex min-h-[calc(100vh-72px)] w-full max-w-5xl flex-col px-5 py-8 sm:px-7 lg:py-10">
-                {children}
+            <div className="mx-auto flex w-full max-w-7xl">
+                {/* Sidebar (desktop) */}
+                <aside className="sticky top-[72px] hidden h-[calc(100vh-72px)] w-60 shrink-0 border-r border-white/[0.07] p-4 md:block">
+                    <nav aria-label="Main" className="space-y-1">
+                        {NAV_ITEMS.map((item) => (
+                            <NavItem key={item.to} {...item} />
+                        ))}
+                    </nav>
+                </aside>
+
+                <div className="min-w-0 flex-1">
+                    {/* Top tab bar (mobile) */}
+                    <nav
+                        aria-label="Main"
+                        className="flex gap-1 overflow-x-auto border-b border-white/[0.07] px-5 py-2 md:hidden"
+                    >
+                        {NAV_ITEMS.map((item) => (
+                            <NavItem key={item.to} {...item} compact />
+                        ))}
+                    </nav>
+
+                    <div className="flex min-h-[calc(100vh-72px)] flex-col px-5 py-8 sm:px-7 lg:py-10">
+                        {children}
+                    </div>
+                </div>
             </div>
         </main>
     );

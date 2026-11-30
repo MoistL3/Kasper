@@ -9,9 +9,9 @@ const { s3, getBucket } = require('../config/s3.js');
 
 const EXTENSIONS = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
-// Returns the object key, e.g. avatars/<userId>/<uuid>.png
-const upload_avatar = async (user_id, { buffer, mimetype }) => {
-    const key = `avatars/${user_id}/${crypto.randomUUID()}.${EXTENSIONS[mimetype]}`;
+// Returns the object key, e.g. <folder>/<userId>/<uuid>.png
+const upload_image = async (folder, user_id, { buffer, mimetype }) => {
+    const key = `${folder}/${user_id}/${crypto.randomUUID()}.${EXTENSIONS[mimetype]}`;
     await s3.send(
         new PutObjectCommand({
             Bucket: getBucket(),
@@ -23,6 +23,9 @@ const upload_avatar = async (user_id, { buffer, mimetype }) => {
     return key;
 };
 
+const upload_avatar = (user_id, file) => upload_image('avatars', user_id, file);
+const upload_schedule_image = (user_id, file) => upload_image('schedules', user_id, file);
+
 const delete_object = async (key) => {
     await s3.send(new DeleteObjectCommand({ Bucket: getBucket(), Key: key }));
 };
@@ -32,4 +35,4 @@ const get_signed_url = (key, ttl_seconds = 3600) =>
         expiresIn: ttl_seconds,
     });
 
-module.exports = { upload_avatar, delete_object, get_signed_url };
+module.exports = { upload_avatar, upload_schedule_image, delete_object, get_signed_url };
