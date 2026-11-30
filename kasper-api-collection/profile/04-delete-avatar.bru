@@ -1,0 +1,19 @@
+meta {
+  name: 04 Delete Profile Avatar
+  type: http
+  seq: 4
+}
+
+delete {
+  url: {{baseUrl}}/api/profile/me/avatar
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+assert {
+  res.status: eq 200
+}
