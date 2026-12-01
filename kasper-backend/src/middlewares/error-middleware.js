@@ -11,6 +11,15 @@ const error_handler = (err, req, res, next) => {
         statusCode = err.statusCode;
         message = err.message;
         code = err.code;
+    } else if (err.name === 'MulterError') {
+        // Upload problems (file too big, wrong field name...) are the client's fault, never a 500
+        if (err.code === 'LIMIT_FILE_SIZE') {
+            statusCode = 413;
+            message = 'File is too large';
+        } else {
+            statusCode = 400;
+            message = err.code === 'LIMIT_UNEXPECTED_FILE' ? 'Unexpected upload field' : err.message;
+        }
     } else if (err.name === 'ValidationError') {
         // Mongoose schema validation
         statusCode = 400;
