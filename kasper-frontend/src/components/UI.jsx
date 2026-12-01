@@ -1,6 +1,13 @@
 export function Icon({ name, className = 'size-5' }) {
     const paths = {
         arrow: <path d="m9 18 6-6-6-6" />,
+        home: (
+    <>
+        <path d="m3 10 9-7 9 7" />
+        <path d="M5 9v12h14V9" />
+        <path d="M9 21v-8h6v8" />
+    </>
+),
         chevron: <path d="m15 18-6-6 6-6" />,
         folder: (
             <path d="M3.8 6.8A1.8 1.8 0 0 1 5.6 5h3l2 2h7.8a1.8 1.8 0 0 1 1.8 1.8v8.4a1.8 1.8 0 0 1-1.8 1.8H5.6a1.8 1.8 0 0 1-1.8-1.8Z" />

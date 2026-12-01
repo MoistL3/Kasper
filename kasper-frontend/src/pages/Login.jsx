@@ -24,7 +24,7 @@ export default function Login() {
         setSubmitting(true);
         try {
             await login(email.trim(), password);
-            navigate('/profile', { replace: true });
+            navigate('/', { replace: true });
         } catch (err) {
             // الباسورد صح بس الإيميل لسه مش متأكد: نوديه لصفحة إدخال الكود
             if (err.response?.data?.code === 'EMAIL_NOT_VERIFIED') {

@@ -30,9 +30,9 @@ export function PublicRoute({ children }) {
         );
     }
 
-    if (user) {
-        return <Navigate to="/profile" replace />;
-    }
+   if (user) {
+    return <Navigate to="/" replace />;
+}
 
     return children;
 }
