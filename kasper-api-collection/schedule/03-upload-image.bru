@@ -1,0 +1,23 @@
+meta {
+  name: 03 Upload Schedule Image
+  type: http
+  seq: 3
+}
+
+put {
+  url: {{baseUrl}}/api/schedule/me/image
+  body: multipart-form
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:multipart-form {
+  @file(image)
+}
+
+assert {
+  res.status: eq 200
+}
