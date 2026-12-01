@@ -5,7 +5,7 @@ const profileRoutes = require('./routes/profile-routes');
 const academicRoutes = require('./routes/academic-routes');
 const scheduleRoutes = require('./routes/schedule-routes');
 const taskRoutes = require('./routes/task-routes');
-const folderRoutes = require('./routes/folder-routes');
+const mathRoutes = require('./routes/math-routes');
 const errorHandler = require('./middlewares/error-middleware');
 const { NotFoundError } = require('./utils/errors');
 
@@ -24,7 +24,7 @@ app.use('/api/profile', profileRoutes);
 app.use('/api/academic', academicRoutes);
 app.use('/api/schedule', scheduleRoutes);
 app.use('/api/tasks', taskRoutes);
-app.use('/api/folders', folderRoutes);
+app.use('/api/math', mathRoutes);
 
 // Anything that didn't match a route above
 app.use((req, res, next) => {

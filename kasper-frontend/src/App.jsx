@@ -11,6 +11,7 @@ import Tasks from './pages/Tasks';
 import Folders from './pages/Folders';
 import FolderDetail from './pages/FolderDetail';
 import GpaCalculator from './pages/GpaCalculator';
+import MathAssistant from './pages/MathAssistant';
 
 
 export default function App() {
@@ -27,6 +28,7 @@ export default function App() {
                         <Route path="/schedule" element={<ProtectedRoute><Schedule /></ProtectedRoute>} />
                         <Route path="/tasks" element={<ProtectedRoute><Tasks /></ProtectedRoute>} />
                         <Route path="/gpa" element={<ProtectedRoute><GpaCalculator /></ProtectedRoute>} />
+                        <Route path="/math" element={<ProtectedRoute><MathAssistant /></ProtectedRoute>} />
                         <Route path="/folders" element={<ProtectedRoute><Folders /></ProtectedRoute>} />
                         <Route path="/folders/:id" element={<ProtectedRoute><FolderDetail /></ProtectedRoute>} />
 
