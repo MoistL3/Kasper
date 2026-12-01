@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import AppLayout from '../components/AppLayout';
 import ContextMenu from '../components/ContextMenu';
 import MoreButton from '../components/MoreButton';
 import NewMenu from '../components/NewMenu';
 import Notice from '../components/Notice';
+import SearchInput from '../components/SearchInput';
 import { Alert, Icon } from '../components/UI';
 import * as foldersApi from '../api/folders';
+import { filterByName } from '../utils/search';
 
 const MAX_FILE_SIZE = 20 * 1024 * 1024; // keep in sync with the backend limit
 const ACCEPT = '.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.png,.jpg,.jpeg,.webp';
@@ -37,6 +39,7 @@ export default function FolderDetail() {
     const [busyIds, setBusyIds] = useState({});
     const [feedback, setFeedback] = useState(null); // { type: 'success' | 'error', message }
     const [menu, setMenu] = useState(null); // context menu: { x, y, align?, items }
+    const [query, setQuery] = useState('');
 
     useEffect(() => {
         let cancelled = false;
@@ -52,6 +55,12 @@ export default function FolderDetail() {
             cancelled = true;
         };
     }, [id, reloadKey]);
+
+    // Must stay above the early return below (rules of hooks)
+    const visibleFiles = useMemo(
+        () => filterByName(data?.files ?? [], query),
+        [data, query]
+    );
 
     if (!data) {
         return (
@@ -88,6 +97,7 @@ export default function FolderDetail() {
     }
 
     const { folder, files } = data;
+    const isSearching = query.trim() !== '';
 
     // ---------- Upload ----------
 
@@ -101,6 +111,7 @@ export default function FolderDetail() {
         if (selected.length === 0) return;
 
         setFeedback(null);
+        setQuery(''); // so the newly uploaded files are not hidden by an old search
         setUploading(true);
 
         const failures = [];
@@ -184,17 +195,31 @@ export default function FolderDetail() {
         <AppLayout action={<NewMenu items={newItems} />}>
             {/* flex-1 so right-clicking the empty space below the list also works */}
             <div className="flex flex-1 flex-col" onContextMenu={handleBackgroundContextMenu}>
-                <div className="mb-6">
-                    <h1 className="flex min-w-0 flex-wrap items-center gap-2 text-2xl font-semibold tracking-[-0.035em] text-white">
-                        <Link to="/folders" className="text-slate-500 transition hover:text-white">
-                            My folders
-                        </Link>
-                        <Icon name="arrow" className="size-5 shrink-0 text-slate-600" />
-                        <span className="break-words">{folder.name}</span>
-                    </h1>
-                    <p className="mt-2 text-sm text-slate-500">
-                        {files.length} file{files.length === 1 ? '' : 's'}
-                    </p>
+                <div className="mb-6 flex max-w-5xl flex-wrap items-end justify-between gap-4">
+                    <div className="min-w-0">
+                        <h1 className="flex min-w-0 flex-wrap items-center gap-2 text-2xl font-semibold tracking-[-0.035em] text-white">
+                            <Link to="/folders" className="text-slate-500 transition hover:text-white">
+                                My folders
+                            </Link>
+                            <Icon name="arrow" className="size-5 shrink-0 text-slate-600" />
+                            <span className="break-words">{folder.name}</span>
+                        </h1>
+                        <p className="mt-2 text-sm text-slate-500">
+                            {isSearching
+                                ? `${visibleFiles.length} of ${files.length} file${files.length === 1 ? '' : 's'}`
+                                : `${files.length} file${files.length === 1 ? '' : 's'}`}
+                        </p>
+                    </div>
+
+                    {files.length > 0 && (
+                        <SearchInput
+                            value={query}
+                            onChange={setQuery}
+                            label="Search files in this folder"
+                            placeholder="Search files"
+                            className="w-full sm:w-72"
+                        />
+                    )}
                 </div>
 
                 {uploading && progress && (
@@ -233,6 +258,23 @@ export default function FolderDetail() {
                             PDF, Word, PowerPoint, Excel, images or text, up to 20MB each.
                         </p>
                     </section>
+                ) : visibleFiles.length === 0 ? (
+                    <section className="flex max-w-5xl flex-col items-center rounded-2xl border border-dashed border-white/10 px-6 py-14 text-center">
+                        <div className="flex size-12 items-center justify-center rounded-xl border border-violet-400/20 bg-violet-500/10 text-violet-300">
+                            <Icon name="file" className="size-6" />
+                        </div>
+                        <h2 className="mt-5 text-sm font-semibold text-white">No matching files</h2>
+                        <p className="mt-1 max-w-sm break-words text-sm text-slate-500">
+                            Nothing in this folder matches “{query.trim()}”.
+                        </p>
+                        <button
+                            type="button"
+                            onClick={() => setQuery('')}
+                            className="mt-5 h-9 rounded-lg border border-white/[0.09] px-4 text-xs font-medium text-slate-300 transition hover:bg-white/[0.04] hover:text-white"
+                        >
+                            Clear search
+                        </button>
+                    </section>
                 ) : (
                     <section className="max-w-5xl overflow-hidden rounded-2xl border border-white/[0.08] bg-[#11161f]/90">
                         <div className="hidden items-center gap-3 border-b border-white/[0.08] px-4 py-3 text-xs font-medium text-slate-500 sm:grid sm:grid-cols-[minmax(0,1fr)_90px_130px_40px]">
@@ -243,7 +285,7 @@ export default function FolderDetail() {
                         </div>
 
                         <ul>
-                            {files.map((file) => {
+                            {visibleFiles.map((file) => {
                                 const busy = Boolean(busyIds[file.id]);
                                 return (
                                     <li

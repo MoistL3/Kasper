@@ -9,6 +9,7 @@ const NAV_ITEMS = [
     { to: '/folders', label: 'Folders', icon: 'folder' },
     { to: '/tasks', label: 'Tasks', icon: 'tasks' },
     { to: '/schedule', label: 'Schedule', icon: 'calendar' },
+    { to: '/gpa', label: 'GPA', icon: 'calculator' },
 ];
 
 function NavItem({ to, label, icon, compact = false }) {
