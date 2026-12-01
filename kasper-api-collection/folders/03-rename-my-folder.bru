@@ -1,0 +1,25 @@
+meta {
+  name: 03 Rename My Folder
+  type: http
+  seq: 3
+}
+
+patch {
+  url: {{baseUrl}}/api/folders/:id
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "name": "Updated Folder Name"
+  }
+}
+
+assert {
+  res.status: eq 200
+}

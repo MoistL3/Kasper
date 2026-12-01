@@ -1,0 +1,19 @@
+meta {
+  name: 07 Delete Folder File
+  type: http
+  seq: 7
+}
+
+delete {
+  url: {{baseUrl}}/api/folders/:id/files/:fileId
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+assert {
+  res.status: eq 204
+}
