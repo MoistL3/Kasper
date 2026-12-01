@@ -1,0 +1,25 @@
+meta {
+  name: 03 Update My Task
+  type: http
+  seq: 3
+}
+
+patch {
+  url: {{baseUrl}}/api/tasks/:id
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "title": "Updated Task Title"
+  }
+}
+
+assert {
+  res.status: eq 200
+}
