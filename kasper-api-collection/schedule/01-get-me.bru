@@ -1,0 +1,19 @@
+meta {
+  name: 01 Get My Schedule
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/schedule/me
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+assert {
+  res.status: eq 200
+}

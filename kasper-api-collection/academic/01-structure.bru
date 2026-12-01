@@ -1,0 +1,15 @@
+meta {
+  name: 01 Academic Structure
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/academic/structure
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
