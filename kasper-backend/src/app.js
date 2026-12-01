@@ -6,6 +6,7 @@ const academicRoutes = require('./routes/academic-routes');
 const scheduleRoutes = require('./routes/schedule-routes');
 const taskRoutes = require('./routes/task-routes');
 const mathRoutes = require('./routes/math-routes');
+const folderRoutes = require('./routes/folder-routes') ;
 const errorHandler = require('./middlewares/error-middleware');
 const { NotFoundError } = require('./utils/errors');
 
@@ -23,6 +24,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/academic', academicRoutes);
 app.use('/api/schedule', scheduleRoutes);
+app.use('/api/folders', folderRoutes);
 app.use('/api/tasks', taskRoutes);
 app.use('/api/math', mathRoutes);
 
