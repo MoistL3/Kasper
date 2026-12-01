@@ -7,6 +7,7 @@ import Register from './pages/Register';
 import VerifyEmail from './pages/VerifyEmail';
 import Profile from './pages/Profile';
 import Schedule from './pages/Schedule';
+import Tasks from './pages/Tasks';
 import ComingSoon from './pages/ComingSoon';
 
 export default function App() {
@@ -21,6 +22,7 @@ export default function App() {
 
                         <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
                         <Route path="/schedule" element={<ProtectedRoute><Schedule /></ProtectedRoute>} />
+                        <Route path="/tasks" element={<ProtectedRoute><Tasks /></ProtectedRoute>} />
                         <Route
                             path="/folders"
                             element={
@@ -29,18 +31,6 @@ export default function App() {
                                         title="Folders"
                                         icon="folder"
                                         description="Organise your study material by course. This page is coming soon."
-                                    />
-                                </ProtectedRoute>
-                            }
-                        />
-                        <Route
-                            path="/tasks"
-                            element={
-                                <ProtectedRoute>
-                                    <ComingSoon
-                                        title="Tasks"
-                                        icon="tasks"
-                                        description="Track assignments and deadlines. This page is coming soon."
                                     />
                                 </ProtectedRoute>
                             }

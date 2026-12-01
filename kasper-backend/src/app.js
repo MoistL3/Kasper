@@ -3,6 +3,8 @@ const cors = require('cors');
 const authRoutes = require('./routes/auth-routes');
 const profileRoutes = require('./routes/profile-routes');
 const academicRoutes = require('./routes/academic-routes');
+const scheduleRoutes = require('./routes/schedule-routes');
+const taskRoutes = require('./routes/task-routes');
 const errorHandler = require('./middlewares/error-middleware');
 const { NotFoundError } = require('./utils/errors');
 
@@ -19,6 +21,8 @@ app.get('/api/health', (req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/academic', academicRoutes);
+app.use('/api/schedule', scheduleRoutes);
+app.use('/api/tasks', taskRoutes);
 
 // Anything that didn't match a route above
 app.use((req, res, next) => {
