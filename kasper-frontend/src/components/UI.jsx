@@ -53,6 +53,25 @@ export function Icon({ name, className = 'size-5' }) {
                 <path d="M9 7V4h6v3" />
             </>
         ),
+        tasks: (
+            <>
+                <path d="m9 11 3 3L22 4" />
+                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+            </>
+        ),
+        calendar: (
+            <>
+                <rect width="18" height="18" x="3" y="4" rx="2" />
+                <path d="M16 2v4M8 2v4M3 10h18" />
+            </>
+        ),
+        upload: (
+            <>
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <path d="m17 8-5-5-5 5" />
+                <path d="M12 3v12" />
+            </>
+        ),
     };
 
     return (
@@ -70,7 +89,6 @@ export function Icon({ name, className = 'size-5' }) {
         </svg>
     );
 }
-
 export function Logo({ compact = false }) {
     return (
         <div className="flex items-center gap-3">
