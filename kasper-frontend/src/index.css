@@ -189,3 +189,56 @@
     opacity: 1;
   }
 }
+
+/* ---------- Document preview (math assistant): white paper + print ---------- */
+.paper,
+.paper * {
+  color: #111827 !important;
+  border-color: #cbd5e1 !important;
+}
+
+.paper pre,
+.paper code,
+.paper th {
+  background: #f1f5f9 !important;
+}
+
+@media print {
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  /* Hide the whole app; only the preview portal prints */
+  body > *:not(.print-portal) {
+    display: none !important;
+  }
+
+  .print-portal {
+    position: static !important;
+    display: block !important;
+    overflow: visible !important;
+    background: #fff !important;
+    backdrop-filter: none !important;
+  }
+
+  .print-portal .print-scroll {
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+
+  .print-portal .no-print {
+    display: none !important;
+  }
+
+  .print-portal .paper {
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+  }
+
+  @page {
+    margin: 16mm;
+  }
+}

@@ -26,4 +26,7 @@ const to_provider = (prefix) => {
 // Order matters: the primary is tried first, then the fallback (if configured)
 const get_llm_providers = () => [to_provider('LLM'), to_provider('LLM_FALLBACK')].filter(Boolean);
 
-module.exports = { get_llm_providers, REQUEST_TIMEOUT_MS };
+// Used only when the student attaches an image: the primary text model cannot see images
+const get_vision_provider = () => to_provider('LLM_VISION');
+
+module.exports = { get_llm_providers, get_vision_provider, REQUEST_TIMEOUT_MS };

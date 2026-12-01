@@ -38,7 +38,11 @@ const error_handler = (err, req, res, next) => {
         // Malformed JSON body
         statusCode = 400;
         message = 'Malformed JSON body';
-    }
+    } else if (err.type === 'entity.too.large') {
+    // JSON body over the parser limit (e.g. an oversized image)
+    statusCode = 413;
+    message = 'Request body is too large';
+}
 
     if (statusCode === 500) {
         console.error(err); // log the real error, never leak it to the client

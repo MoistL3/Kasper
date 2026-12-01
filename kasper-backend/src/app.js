@@ -6,14 +6,20 @@ const academicRoutes = require('./routes/academic-routes');
 const scheduleRoutes = require('./routes/schedule-routes');
 const taskRoutes = require('./routes/task-routes');
 const mathRoutes = require('./routes/math-routes');
-const folderRoutes = require('./routes/folder-routes') ;
+const folderRoutes = require('./routes/folder-routes');
 const errorHandler = require('./middlewares/error-middleware');
 const { NotFoundError } = require('./utils/errors');
 
 const app = express();
 
 app.use(cors());
-app.use(express.json());
+
+// /api/math parses its own (bigger) JSON body after authentication, see routes/math-routes.js.
+// Every other route keeps the small default limit.
+const default_json_parser = express.json();
+app.use((req, res, next) =>
+    req.path.startsWith('/api/math') ? next() : default_json_parser(req, res, next)
+);
 
 app.get('/api/health', (req, res) => {
     res.status(200).json({ status: 'success', message: 'Kasper API is running' });

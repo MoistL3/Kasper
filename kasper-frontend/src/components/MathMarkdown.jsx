@@ -1,14 +1,18 @@
-import { memo } from 'react';
+import { Children, isValidElement, memo } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import 'katex/dist/katex.min.css';
+import LatexBlock from './LatexBlock';
 import { normalizeMathDelimiters } from '../utils/math-text';
 
 const REMARK_PLUGINS = [remarkGfm, remarkMath];
 // throwOnError: false -> a broken formula shows as red text instead of crashing the whole answer
 const REHYPE_PLUGINS = [[rehypeKatex, { throwOnError: false, strict: 'ignore' }]];
+
+const PRE_CLASS =
+    'my-3 overflow-x-auto rounded-lg border border-white/10 bg-black/30 p-3 text-xs [&_code]:bg-transparent [&_code]:p-0';
 
 // react-markdown passes the AST `node` prop; we drop it so it never reaches the DOM.
 // dir="auto" lets Arabic paragraphs render right-to-left and English ones left-to-right.
@@ -16,6 +20,24 @@ const REHYPE_PLUGINS = [[rehypeKatex, { throwOnError: false, strict: 'ignore' }]
 const styled = (Tag, base, extra = {}) => function Styled({ node, className = '', ...props }) {
     return <Tag {...extra} {...props} className={`${base} ${className}`.trim()} />;
 };
+
+// ```latex blocks get Preview / Source / Copy / Download; every other code block stays a plain <pre>
+// eslint-disable-next-line no-unused-vars
+function Pre({ node, children, className = '', ...props }) {
+    const child = Children.toArray(children)[0];
+    const language = isValidElement(child)
+        ? /language-(\w+)/.exec(child.props.className ?? '')?.[1]
+        : null;
+
+    if (language === 'latex' || language === 'tex') {
+        return <LatexBlock code={String(child.props.children ?? '').replace(/\n$/, '')} />;
+    }
+    return (
+        <pre {...props} className={`${PRE_CLASS} ${className}`.trim()}>
+            {children}
+        </pre>
+    );
+}
 
 const COMPONENTS = {
     p: styled('p', 'my-2 leading-7', { dir: 'auto' }),
@@ -28,10 +50,7 @@ const COMPONENTS = {
     strong: styled('strong', 'font-semibold text-white'),
     blockquote: styled('blockquote', 'my-3 border-s-2 border-violet-400/40 ps-4 text-slate-300', { dir: 'auto' }),
     hr: styled('hr', 'my-4 border-white/10'),
-    pre: styled(
-        'pre',
-        'my-3 overflow-x-auto rounded-lg border border-white/10 bg-black/30 p-3 text-xs [&_code]:bg-transparent [&_code]:p-0'
-    ),
+    pre: Pre,
     code: styled('code', 'rounded bg-white/10 px-1.5 py-0.5 font-mono text-[0.85em]'),
     th: styled('th', 'border border-white/10 bg-white/[0.04] px-3 py-2 font-medium text-white'),
     td: styled('td', 'border border-white/10 px-3 py-2'),

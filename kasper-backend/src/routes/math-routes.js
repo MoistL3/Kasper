@@ -17,8 +17,12 @@ const per_day = create_rate_limiter({
     message: 'You reached the daily limit for the math assistant.',
 });
 
+// Images travel as base64 inside the JSON (about 4/3 of their size, up to 3 per request).
+// This big parser runs LAST (after auth + rate limits), so only signed-in users can make the server read 10MB.
+const math_json_parser = express.json({ limit: '10mb' });
+
 router.use(protect); // private: only signed-in users can spend the quota
 
-router.post('/chat', per_minute, per_day, math_controller.ask_math);
+router.post('/chat', per_minute, per_day, math_json_parser, math_controller.ask_math);
 
 module.exports = router;
