@@ -1,0 +1,25 @@
+meta {
+  name: 02 Create My Folder
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/folders
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "name": "Lecture Notes"
+  }
+}
+
+assert {
+  res.status: eq 201
+}

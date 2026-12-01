@@ -1,0 +1,23 @@
+meta {
+  name: 06 Upload Folder File
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/folders/:id/files
+  body: multipart-form
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:multipart-form {
+  file: @file()
+}
+
+assert {
+  res.status: eq 201
+}
