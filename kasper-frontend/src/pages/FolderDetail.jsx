@@ -9,6 +9,7 @@ import SearchInput from '../components/SearchInput';
 import { Alert, Icon } from '../components/UI';
 import * as foldersApi from '../api/folders';
 import { filterByName } from '../utils/search';
+import { recordRecentActivity } from '../api/recent';
 
 const MAX_FILE_SIZE = 20 * 1024 * 1024; // keep in sync with the backend limit
 const ACCEPT = '.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.png,.jpg,.jpeg,.webp';
@@ -166,6 +167,17 @@ export default function FolderDetail() {
             });
         }
     }
+ // ---------- Recent Activity ----------
+
+function trackFileActivity(file) {
+    recordRecentActivity({
+        type: 'file',
+        folderId: id,
+        fileId: file.id,
+    }).catch((error) => {
+        console.error('Failed to record file activity:', error);
+    });
+}
 
     // ---------- Menus ----------
 
@@ -175,7 +187,10 @@ export default function FolderDetail() {
         {
             label: 'Open',
             icon: 'file',
-            onClick: () => window.open(file.url, '_blank', 'noopener,noreferrer'),
+            onClick: () => {
+                     trackFileActivity(file);
+                    window.open(file.url, '_blank', 'noopener,noreferrer');
+            },
         },
         { label: 'Delete', icon: 'trash', danger: true, onClick: () => handleDelete(file) },
     ];
@@ -302,6 +317,7 @@ export default function FolderDetail() {
                                                     href={file.url}
                                                     target="_blank"
                                                     rel="noreferrer"
+                                                    onClick={() => trackFileActivity(file)}
                                                     title="Open"
                                                     className="block truncate text-sm font-medium text-white transition hover:text-violet-300"
                                                 >

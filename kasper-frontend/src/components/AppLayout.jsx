@@ -1,10 +1,14 @@
-import { NavLink, useNavigate } from 'react-router-dom';
+import { useEffect } from 'react';
+import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useProfile } from '../context/ProfileContext';
+import { recordRecentActivity } from '../api/recent';
+
 import Avatar from './Avatar';
 import { Icon, Logo } from './UI';
 
 const NAV_ITEMS = [
+    { to: '/', label: 'Home', icon: 'home' },
     { to: '/profile', label: 'Profile', icon: 'user' },
     { to: '/folders', label: 'Folders', icon: 'folder' },
     { to: '/tasks', label: 'Tasks', icon: 'tasks' },
@@ -17,6 +21,7 @@ function NavItem({ to, label, icon, compact = false }) {
     return (
         <NavLink
             to={to}
+            end={to === '/'}
             className={({ isActive }) =>
                 `flex items-center gap-3 rounded-lg text-sm font-medium transition ${
                     compact ? 'shrink-0 px-3 py-2' : 'px-3 py-2.5'
@@ -39,6 +44,50 @@ export default function AppLayout({ children, action = null }) {
     const { profile } = useProfile();
     const navigate = useNavigate();
 
+    const { pathname } = useLocation();
+
+    const userId = user?.id ?? user?._id;
+
+    useEffect(() => {
+    if (!userId || pathname === '/') return;
+
+    const section = pathname.split('/')[1];
+    const folderId = pathname.split('/')[2];
+
+    const trackActivity = async () => {
+        try {
+            // Track opening a specific folder
+            if (section === 'folders' && folderId) {
+                await recordRecentActivity({
+                    type: 'folder',
+                    folderId,
+                });
+                return;
+            }
+
+            // Track supported pages
+            const supportedPages = [
+                '/profile',
+                '/folders',
+                '/tasks',
+                '/schedule',
+                '/gpa',
+                '/math',
+            ];
+
+            if (supportedPages.includes(pathname)) {
+                await recordRecentActivity({
+                    type: 'page',
+                    path: pathname,
+                });
+            }
+        } catch (error) {
+            console.error('Failed to record recent activity:', error);
+        }
+    };
+
+    trackActivity();
+}, [pathname, userId]);
     const handleLogout = () => {
         logout();
         navigate('/login', { replace: true });
