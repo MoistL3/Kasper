@@ -8,7 +8,9 @@ import VerifyEmail from './pages/VerifyEmail';
 import Profile from './pages/Profile';
 import Schedule from './pages/Schedule';
 import Tasks from './pages/Tasks';
-import ComingSoon from './pages/ComingSoon';
+import Folders from './pages/Folders';
+import FolderDetail from './pages/FolderDetail';
+
 
 export default function App() {
     return (
@@ -23,18 +25,8 @@ export default function App() {
                         <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
                         <Route path="/schedule" element={<ProtectedRoute><Schedule /></ProtectedRoute>} />
                         <Route path="/tasks" element={<ProtectedRoute><Tasks /></ProtectedRoute>} />
-                        <Route
-                            path="/folders"
-                            element={
-                                <ProtectedRoute>
-                                    <ComingSoon
-                                        title="Folders"
-                                        icon="folder"
-                                        description="Organise your study material by course. This page is coming soon."
-                                    />
-                                </ProtectedRoute>
-                            }
-                        />
+                        <Route path="/folders" element={<ProtectedRoute><Folders /></ProtectedRoute>} />
+                        <Route path="/folders/:id" element={<ProtectedRoute><FolderDetail /></ProtectedRoute>} />
 
                         {/* Any other path: signed-in users land on the profile, others go to /login */}
                         <Route path="*" element={<Navigate to="/profile" replace />} />

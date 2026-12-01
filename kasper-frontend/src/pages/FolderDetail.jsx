@@ -1,0 +1,295 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import AppLayout from '../components/AppLayout';
+import ContextMenu from '../components/ContextMenu';
+import MoreButton from '../components/MoreButton';
+import NewMenu from '../components/NewMenu';
+import Notice from '../components/Notice';
+import { Alert, Icon } from '../components/UI';
+import * as foldersApi from '../api/folders';
+
+const MAX_FILE_SIZE = 20 * 1024 * 1024; // keep in sync with the backend limit
+const ACCEPT = '.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.png,.jpg,.jpeg,.webp';
+const ROW_GRID =
+    'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 sm:grid-cols-[minmax(0,1fr)_90px_130px_40px]';
+
+const errorMessage = (err, fallback) => err.response?.data?.message || fallback;
+
+const formatSize = (bytes) => {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+};
+
+const formatDate = (iso) =>
+    new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+
+export default function FolderDetail() {
+    const { id } = useParams();
+    const fileInputRef = useRef(null);
+
+    const [data, setData] = useState(null); // { folder, files }
+    const [loadError, setLoadError] = useState('');
+    const [reloadKey, setReloadKey] = useState(0);
+
+    const [uploading, setUploading] = useState(false);
+    const [progress, setProgress] = useState(null); // { current, total }
+    const [busyIds, setBusyIds] = useState({});
+    const [feedback, setFeedback] = useState(null); // { type: 'success' | 'error', message }
+    const [menu, setMenu] = useState(null); // context menu: { x, y, align?, items }
+
+    useEffect(() => {
+        let cancelled = false;
+        foldersApi
+            .getFolderFiles(id)
+            .then((result) => {
+                if (!cancelled) setData(result);
+            })
+            .catch((err) => {
+                if (!cancelled) setLoadError(errorMessage(err, 'Could not load this folder.'));
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [id, reloadKey]);
+
+    if (!data) {
+        return (
+            <AppLayout>
+                <div className="flex flex-1 items-center justify-center">
+                    {loadError ? (
+                        <div className="w-full max-w-sm space-y-4 text-center">
+                            <Alert message={loadError} />
+                            <div className="flex justify-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setLoadError('');
+                                        setReloadKey((k) => k + 1);
+                                    }}
+                                    className="h-10 rounded-lg border border-white/[0.09] px-4 text-xs font-medium text-slate-300 transition hover:bg-white/[0.04] hover:text-white"
+                                >
+                                    Try again
+                                </button>
+                                <Link
+                                    to="/folders"
+                                    className="flex h-10 items-center rounded-lg border border-white/[0.09] px-4 text-xs font-medium text-slate-300 transition hover:bg-white/[0.04] hover:text-white"
+                                >
+                                    Back to folders
+                                </Link>
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="size-8 animate-spin rounded-full border-2 border-violet-500 border-t-transparent" />
+                    )}
+                </div>
+            </AppLayout>
+        );
+    }
+
+    const { folder, files } = data;
+
+    // ---------- Upload ----------
+
+    function openPicker() {
+        fileInputRef.current?.click();
+    }
+
+    async function handleFiles(event) {
+        const selected = Array.from(event.target.files ?? []);
+        event.target.value = ''; // lets the user pick the same file again later
+        if (selected.length === 0) return;
+
+        setFeedback(null);
+        setUploading(true);
+
+        const failures = [];
+        let uploaded = 0;
+
+        // One by one: keeps memory low on the server and gives a clear error per file
+        for (const [index, file] of selected.entries()) {
+            setProgress({ current: index + 1, total: selected.length });
+
+            if (file.size > MAX_FILE_SIZE) {
+                failures.push(`${file.name}: larger than 20MB`);
+                continue;
+            }
+            try {
+                const created = await foldersApi.uploadFile(id, file);
+                setData((prev) => ({ ...prev, files: [created, ...prev.files] }));
+                uploaded += 1;
+            } catch (err) {
+                failures.push(`${file.name}: ${errorMessage(err, 'upload failed')}`);
+            }
+        }
+
+        setUploading(false);
+        setProgress(null);
+        if (failures.length > 0) {
+            setFeedback({ type: 'error', message: failures.join(' | ') });
+        } else {
+            setFeedback({
+                type: 'success',
+                message: `${uploaded} file${uploaded === 1 ? '' : 's'} uploaded.`,
+            });
+        }
+    }
+
+    // ---------- Delete ----------
+
+    async function handleDelete(file) {
+        if (!window.confirm(`Delete "${file.name}"? This cannot be undone.`)) return;
+
+        setFeedback(null);
+        setBusyIds((prev) => ({ ...prev, [file.id]: true }));
+        try {
+            await foldersApi.deleteFile(id, file.id);
+            setData((prev) => ({ ...prev, files: prev.files.filter((f) => f.id !== file.id) }));
+        } catch (err) {
+            setFeedback({ type: 'error', message: errorMessage(err, 'Could not delete the file.') });
+        } finally {
+            setBusyIds((prev) => {
+                const next = { ...prev };
+                delete next[file.id];
+                return next;
+            });
+        }
+    }
+
+    // ---------- Menus ----------
+
+    const newItems = [{ label: 'File upload', icon: 'upload', disabled: uploading, onClick: openPicker }];
+
+    const rowItems = (file) => [
+        {
+            label: 'Open',
+            icon: 'file',
+            onClick: () => window.open(file.url, '_blank', 'noopener,noreferrer'),
+        },
+        { label: 'Delete', icon: 'trash', danger: true, onClick: () => handleDelete(file) },
+    ];
+
+    function handleRowContextMenu(event, file) {
+        event.preventDefault();
+        event.stopPropagation();
+        setMenu({ x: event.clientX, y: event.clientY, items: rowItems(file) });
+    }
+
+    function handleBackgroundContextMenu(event) {
+        event.preventDefault();
+        setMenu({ x: event.clientX, y: event.clientY, items: newItems });
+    }
+
+    return (
+        <AppLayout action={<NewMenu items={newItems} />}>
+            {/* flex-1 so right-clicking the empty space below the list also works */}
+            <div className="flex flex-1 flex-col" onContextMenu={handleBackgroundContextMenu}>
+                <div className="mb-6">
+                    <h1 className="flex min-w-0 flex-wrap items-center gap-2 text-2xl font-semibold tracking-[-0.035em] text-white">
+                        <Link to="/folders" className="text-slate-500 transition hover:text-white">
+                            My folders
+                        </Link>
+                        <Icon name="arrow" className="size-5 shrink-0 text-slate-600" />
+                        <span className="break-words">{folder.name}</span>
+                    </h1>
+                    <p className="mt-2 text-sm text-slate-500">
+                        {files.length} file{files.length === 1 ? '' : 's'}
+                    </p>
+                </div>
+
+                {uploading && progress && (
+                    <div
+                        role="status"
+                        className="mb-6 flex max-w-5xl items-center gap-3 rounded-lg border border-violet-500/20 bg-violet-500/[0.08] px-3.5 py-3 text-[13px] text-violet-200"
+                    >
+                        <div className="size-4 animate-spin rounded-full border-2 border-violet-300 border-t-transparent" />
+                        Uploading {progress.current} of {progress.total}...
+                    </div>
+                )}
+
+                {feedback && (
+                    <div className="mb-6 max-w-5xl">
+                        <Notice type={feedback.type} message={feedback.message} />
+                    </div>
+                )}
+
+                <input
+                    ref={fileInputRef}
+                    type="file"
+                    multiple
+                    accept={ACCEPT}
+                    onChange={handleFiles}
+                    className="hidden"
+                />
+
+                {files.length === 0 ? (
+                    <section className="flex max-w-5xl flex-col items-center rounded-2xl border border-dashed border-white/10 px-6 py-14 text-center">
+                        <div className="flex size-12 items-center justify-center rounded-xl border border-violet-400/20 bg-violet-500/10 text-violet-300">
+                            <Icon name="file" className="size-6" />
+                        </div>
+                        <h2 className="mt-5 text-sm font-semibold text-white">No files yet</h2>
+                        <p className="mt-1 max-w-sm text-sm text-slate-500">
+                            Use the New button or right-click anywhere to upload lectures, sheets or notes.
+                            PDF, Word, PowerPoint, Excel, images or text, up to 20MB each.
+                        </p>
+                    </section>
+                ) : (
+                    <section className="max-w-5xl overflow-hidden rounded-2xl border border-white/[0.08] bg-[#11161f]/90">
+                        <div className="hidden items-center gap-3 border-b border-white/[0.08] px-4 py-3 text-xs font-medium text-slate-500 sm:grid sm:grid-cols-[minmax(0,1fr)_90px_130px_40px]">
+                            <span>Name</span>
+                            <span>Size</span>
+                            <span>Uploaded</span>
+                            <span />
+                        </div>
+
+                        <ul>
+                            {files.map((file) => {
+                                const busy = Boolean(busyIds[file.id]);
+                                return (
+                                    <li
+                                        key={file.id}
+                                        onContextMenu={(event) => handleRowContextMenu(event, file)}
+                                        className={`${ROW_GRID} border-b border-white/[0.06] px-4 py-2.5 transition last:border-b-0 hover:bg-white/[0.04] ${
+                                            busy ? 'opacity-60' : ''
+                                        }`}
+                                    >
+                                        <div className="flex min-w-0 items-center gap-3 py-1">
+                                            <Icon name="file" className="size-5 shrink-0 text-violet-300" />
+                                            <div className="min-w-0">
+                                                <a
+                                                    href={file.url}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    title="Open"
+                                                    className="block truncate text-sm font-medium text-white transition hover:text-violet-300"
+                                                >
+                                                    {file.name}
+                                                </a>
+                                                <span className="block text-xs text-slate-500 sm:hidden">
+                                                    {formatSize(file.size)} · {formatDate(file.createdAt)}
+                                                </span>
+                                            </div>
+                                        </div>
+                                        <span className="hidden text-sm text-slate-400 sm:block">
+                                            {formatSize(file.size)}
+                                        </span>
+                                        <span className="hidden text-sm text-slate-400 sm:block">
+                                            {formatDate(file.createdAt)}
+                                        </span>
+                                        <MoreButton
+                                            label={`More actions for ${file.name}`}
+                                            disabled={busy}
+                                            onOpen={(point) => setMenu({ ...point, items: rowItems(file) })}
+                                        />
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    </section>
+                )}
+            </div>
+
+            <ContextMenu menu={menu} onClose={() => setMenu(null)} />
+        </AppLayout>
+    );
+}

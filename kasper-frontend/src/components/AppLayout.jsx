@@ -31,7 +31,8 @@ function NavItem({ to, label, icon, compact = false }) {
     );
 }
 
-export default function AppLayout({ children }) {
+// `action` is an optional element shown at the top of the sidebar (the Drive-style "New" button)
+export default function AppLayout({ children, action = null }) {
     const { user, logout } = useAuth();
     const { profile } = useProfile();
     const navigate = useNavigate();
@@ -76,6 +77,7 @@ export default function AppLayout({ children }) {
             <div className="mx-auto flex w-full max-w-7xl">
                 {/* Sidebar (desktop) */}
                 <aside className="sticky top-[72px] hidden h-[calc(100vh-72px)] w-60 shrink-0 border-r border-white/[0.07] p-4 md:block">
+                    {action && <div className="mb-4">{action}</div>}
                     <nav aria-label="Main" className="space-y-1">
                         {NAV_ITEMS.map((item) => (
                             <NavItem key={item.to} {...item} />
@@ -85,6 +87,11 @@ export default function AppLayout({ children }) {
 
                 <div className="min-w-0 flex-1">
                     {/* Top tab bar (mobile) */}
+                    {action && (
+                        <div className="px-5 pt-4 md:hidden">
+                            <div className="w-40">{action}</div>
+                        </div>
+                    )}
                     <nav
                         aria-label="Main"
                         className="flex gap-1 overflow-x-auto border-b border-white/[0.07] px-5 py-2 md:hidden"
