@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import AppLayout from '../components/AppLayout';
 import Avatar from '../components/Avatar';
+import SelectionCart from '../components/SelectionCart';
 import { Alert, Icon } from '../components/UI';
 import { useAuth } from '../context/AuthContext';
 import { useProfile } from '../context/ProfileContext';
@@ -8,6 +9,13 @@ import { useProfile } from '../context/ProfileContext';
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_AVATAR_SIZE = 2 * 1024 * 1024; // keep in sync with the backend limit
 const MAX_BIO_LENGTH = 300;
+
+const HOME_ITEMS = [
+    { id: 'item-1', title: 'Course planner checklist', category: 'Academic' },
+    { id: 'item-2', title: 'Weekly study schedule review', category: 'Schedule' },
+    { id: 'item-3', title: 'Lecture notes & folder files', category: 'Folders' },
+    { id: 'item-4', title: 'Pending tasks batch', category: 'Tasks' },
+];
 
 const errorMessage = (err, fallback) => err.response?.data?.message || fallback;
 
@@ -51,6 +59,7 @@ export default function Profile() {
     const [savingBio, setSavingBio] = useState(false);
     const [avatarBusy, setAvatarBusy] = useState(false);
     const [feedback, setFeedback] = useState(null); // { type: 'success' | 'error', message }
+    const [cartItems, setCartItems] = useState([]);
 
     if (!profile) {
         return (
@@ -77,6 +86,22 @@ export default function Profile() {
 
     const bio = bioDraft ?? profile.bio ?? '';
     const isDirty = bioDraft !== null && bioDraft !== (profile.bio ?? '');
+
+    function toggleCartItem(item) {
+        setCartItems((prev) =>
+            prev.some((i) => i.id === item.id)
+                ? prev.filter((i) => i.id !== item.id)
+                : [...prev, item]
+        );
+    }
+
+    function removeCartItem(id) {
+        setCartItems((prev) => prev.filter((i) => i.id !== id));
+    }
+
+    function clearCartItems() {
+        setCartItems([]);
+    }
 
     async function handleFileChange(event) {
         const file = event.target.files?.[0];
@@ -219,7 +244,6 @@ export default function Profile() {
                     <div className="mt-3">
                         <InfoRow label="Name" value={user?.name} />
                         <InfoRow label="Email" value={user?.email} />
-                        {/* '—' لليوزرز القدام اللي اتسجلوا قبل ما الحقلين يتضافوا */}
                         <InfoRow label="College" value={user?.college || '—'} />
                         <InfoRow label="Department" value={user?.department || '—'} />
                         <InfoRow label="Role" value={user?.role || 'student'} />
@@ -259,6 +283,57 @@ export default function Profile() {
                         </div>
                     </form>
                 </section>
+            </div>
+
+            {/* Add to Cart / Selection & Review */}
+            <div className="mt-8 grid max-w-4xl items-start gap-6 lg:grid-cols-[1fr_320px]">
+                <section className="rounded-2xl border border-white/[0.08] bg-[#11161f]/90 p-6">
+                    <p className="text-xs font-medium uppercase tracking-[0.14em] text-slate-500">
+                        Quick selection
+                    </p>
+                    <h2 className="mt-1 text-sm font-semibold text-white">
+                        Available items
+                    </h2>
+                    <p className="mt-1 text-xs text-slate-500">
+                        Add or remove items to stage and review your selection.
+                    </p>
+
+                    <ul className="mt-4 space-y-2.5">
+                        {HOME_ITEMS.map((item) => {
+                            const selected = cartItems.some((i) => i.id === item.id);
+                            return (
+                                <li
+                                    key={item.id}
+                                    className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-[#111720] px-3.5 py-2.5"
+                                >
+                                    <div className="min-w-0">
+                                        <p className="truncate text-sm font-medium text-white">{item.title}</p>
+                                        <p className="text-xs text-slate-500">{item.category}</p>
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        aria-pressed={selected}
+                                        onClick={() => toggleCartItem(item)}
+                                        className={`shrink-0 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                                            selected
+                                                ? 'border-emerald-400/30 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+                                                : 'border-white/10 bg-[#0c1017] text-slate-200 hover:border-violet-400/50 hover:text-white'
+                                        }`}
+                                    >
+                                        {selected ? 'Added ✓' : '+ Add'}
+                                    </button>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </section>
+
+                <SelectionCart
+                    items={cartItems}
+                    onRemove={removeCartItem}
+                    onClear={clearCartItems}
+                />
             </div>
         </AppLayout>
     );
