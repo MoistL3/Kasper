@@ -44,7 +44,7 @@ export default function VerifyEmail() {
         setSubmitting(true);
         try {
             await verifyEmail(email, code);
-            navigate('/profile', { replace: true });
+           navigate('/', { replace: true });
         } catch (err) {
             setError(
                 err.response?.data?.message || 'Unable to verify your email. Please try again.'
