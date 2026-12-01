@@ -1,0 +1,27 @@
+meta {
+  name: 02 Create My Task
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/tasks
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "title": "Sample Task",
+    "deadline": "2026-12-10",
+    "priority": "medium"
+  }
+}
+
+assert {
+  res.status: eq 201
+}
