@@ -17,6 +17,7 @@ import Folders from './pages/Folders';
 import FolderDetail from './pages/FolderDetail';
 import GpaCalculator from './pages/GpaCalculator';
 import MathAssistant from './pages/MathAssistant';
+import Review from './pages/Review';
 
 export default function App() {
     return (
@@ -50,6 +51,10 @@ export default function App() {
                         <Route
                             path="/profile"
                             element={<ProtectedRoute><Profile /></ProtectedRoute>}
+                        />
+                        <Route
+                            path="/review"
+                            element={<ProtectedRoute><Review /></ProtectedRoute>}
                         />
 
                         <Route

@@ -10,6 +10,7 @@ const folderRoutes = require('./routes/folder-routes');
 const errorHandler = require('./middlewares/error-middleware');
 const { NotFoundError } = require('./utils/errors');
 const recentRoutes = require('./routes/recent-routes');
+const reviewRoutes = require('./routes/review-routes');
 const app = express();
 
 app.use(cors());
@@ -33,6 +34,7 @@ app.use('/api/academic', academicRoutes);
 app.use('/api/schedule', scheduleRoutes);
 app.use('/api/folders', folderRoutes);
 app.use('/api/recent', recentRoutes);
+app.use('/api/reviews', reviewRoutes);
 app.use('/api/tasks', taskRoutes);
 app.use('/api/math', mathRoutes);
 
