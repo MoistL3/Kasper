@@ -268,7 +268,7 @@ export default function Folders() {
                         </button>
                     </section>
                 ) : (
-                    <ul className="grid max-w-5xl gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <ul className="grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
                         {visibleFolders.map((folder) => {
                             const busy = Boolean(busyIds[folder.id]);
                             const count = fileCountOf(folder);
@@ -277,23 +277,23 @@ export default function Folders() {
                                 <li
                                     key={folder.id}
                                     onContextMenu={(event) => handleRowContextMenu(event, folder)}
-                                    className={`flex items-center gap-1 rounded-xl border border-white/[0.08] bg-[#11161f]/90 pr-2 transition hover:border-violet-400/30 hover:bg-white/[0.04] ${
+                                    className={`flex items-center gap-1 rounded-2xl border border-white/[0.08] bg-[#11161f]/90 pr-3 transition hover:border-violet-400/30 hover:bg-white/[0.04] ${
                                         busy ? 'opacity-60' : ''
                                     }`}
                                 >
                                     <Link
                                         to={`/folders/${folder.id}`}
-                                        className="flex min-w-0 flex-1 items-center gap-3 p-4"
+                                        className="flex min-w-0 flex-1 items-center gap-4 p-6"
                                     >
-                                        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-violet-400/20 bg-violet-500/10 text-violet-300">
-                                            <Icon name="folder" className="size-5" />
+                                        <span className="flex size-14 shrink-0 items-center justify-center rounded-xl border border-violet-400/20 bg-violet-500/10 text-violet-300">
+                                            <Icon name="folder" className="size-7" />
                                         </span>
                                         <span className="min-w-0">
-                                            <span className="block truncate text-sm font-medium text-white">
+                                            <span className="block truncate text-base font-medium text-white">
                                                 {folder.name}
                                             </span>
                                             {count !== null && (
-                                                <span className="block text-xs text-slate-500">
+                                                <span className="mt-1 block text-sm text-slate-500">
                                                     {count} file{count === 1 ? '' : 's'}
                                                 </span>
                                             )}
