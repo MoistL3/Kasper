@@ -15,6 +15,7 @@ const NAV_ITEMS = [
     { to: '/schedule', label: 'Schedule', icon: 'calendar' },
     { to: '/gpa', label: 'GPA', icon: 'calculator' },
     { to: '/math', label: 'Math AI', icon: 'sparkles' },
+    { to: '/review', label: 'Review & Feedback', icon: 'star' },
 ];
 
 function NavItem({ to, label, icon, compact = false }) {
