@@ -242,3 +242,26 @@
     margin: 16mm;
   }
 }
+
+
+/* ---------- LaTeX document preview ---------- */
+.latex-doc { font-family: Georgia, "Times New Roman", serif; font-size: 15px; line-height: 1.75; color: #e2e8f0; }
+.latex-doc .lt-title { margin: 0 0 .4rem; text-align: center; font-size: 1.7rem; font-weight: 600; color: #fff; }
+.latex-doc .lt-author, .latex-doc .lt-date { text-align: center; color: #94a3b8; }
+.latex-doc .lt-date { margin-bottom: 1.2rem; }
+.latex-doc .lt-h1 { margin: 1.4rem 0 .5rem; font-size: 1.25rem; font-weight: 600; color: #fff; }
+.latex-doc .lt-h2 { margin: 1.1rem 0 .4rem; font-size: 1.1rem; font-weight: 600; color: #fff; }
+.latex-doc .lt-h3 { margin: .9rem 0 .3rem; font-size: 1rem; font-weight: 600; color: #fff; }
+.latex-doc .lt-pb { display: block; height: .8em; }
+.latex-doc .lt-thm { margin: .9rem 0; padding: .6rem .9rem; border-left: 3px solid rgba(167, 139, 250, .5); background: rgba(255, 255, 255, .03); }
+.latex-doc .lt-plain { font-style: italic; }
+.latex-doc .lt-plain strong { font-style: normal; }
+.latex-doc .lt-proof { margin: .6rem 0; }
+.latex-doc .lt-qed { float: right; }
+.latex-doc .lt-abstract { margin: 1rem 2rem; font-size: .93em; }
+.latex-doc .lt-center { text-align: center; }
+.latex-doc .lt-quote { margin: .8rem 1.5rem; color: #cbd5e1; }
+.latex-doc .lt-list { margin: .5rem 0; padding-left: 1.6rem; list-style: disc; }
+ol.lt-list { list-style: decimal; }
+.latex-doc .lt-code { padding: 0 .3em; border-radius: 4px; background: rgba(255, 255, 255, .1); font-size: .9em; }
+.latex-doc .lt-sc { font-variant: small-caps; }
