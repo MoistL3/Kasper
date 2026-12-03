@@ -335,11 +335,15 @@ describe('POST /api/auth/verify-email', () => {
 });
 
 describe('POST /api/auth/resend-code', () => {
-    it('returns 429 during the cooldown and sends nothing', async () => {
+    it('returns the same generic response during the cooldown and sends nothing', async () => {
         await register();
-        const res = await resend(creds.email);
 
-        expect(res.status).toBe(429);
+        const pending = await resend(creds.email);
+        const unknown = await resend('nobody@kasper.dev');
+
+        // Do not disclose whether an email belongs to a pending account.
+        expect(pending.status).toBe(200);
+        expect(pending.body).toEqual(unknown.body);
         expect(send_verification_email).toHaveBeenCalledTimes(1);
     });
 
