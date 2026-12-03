@@ -1,0 +1,26 @@
+meta {
+  name: 02 Record Recent Activity
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/recent
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "type": "task",
+    "title": "Sample activity"
+  }
+}
+
+assert {
+  res.status: eq 200
+}
