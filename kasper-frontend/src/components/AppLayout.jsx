@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useProfile } from '../context/ProfileContext';
 import { recordRecentActivity } from '../api/recent';
@@ -7,8 +7,6 @@ import { recordRecentActivity } from '../api/recent';
 import Avatar from './Avatar';
 import { Icon, Logo } from './UI';
 
-
-const ADMIN_ITEM = { to: '/admin', label: 'Admin', icon: 'shield' };
 const NAV_ITEMS = [
     { to: '/', label: 'Home', icon: 'home' },
     { to: '/profile', label: 'Profile', icon: 'user' },
@@ -19,6 +17,9 @@ const NAV_ITEMS = [
     { to: '/math', label: 'Math AI', icon: 'sparkles' },
     { to: '/review', label: 'Review & Feedback', icon: 'star' },
 ];
+
+const ADMIN_ITEM = { to: '/admin', label: 'Admin', icon: 'settings' };
+const TRACKED_PAGES = ['/profile', '/folders', '/tasks', '/schedule', '/gpa', '/math'];
 
 function NavItem({ to, label, icon, compact = false }) {
     return (
@@ -41,56 +42,48 @@ function NavItem({ to, label, icon, compact = false }) {
     );
 }
 
-// `action` is an optional element shown at the top of the sidebar (the Drive-style "New" button)
 export default function AppLayout({ children, action = null }) {
     const { user, logout } = useAuth();
     const { profile } = useProfile();
     const navigate = useNavigate();
-    const items = user?.role === 'admin' ? [...NAV_ITEMS, ADMIN_ITEM] : NAV_ITEMS;
     const { pathname } = useLocation();
+    const lastTrackedRef = useRef('');
 
     const userId = user?.id ?? user?._id;
+    const navItems = user?.role === 'admin' ? [...NAV_ITEMS, ADMIN_ITEM] : NAV_ITEMS;
 
     useEffect(() => {
-    if (!userId || pathname === '/') return;
-
-    const section = pathname.split('/')[1];
-    const folderId = pathname.split('/')[2];
-
-    const trackActivity = async () => {
-        try {
-            // Track opening a specific folder
-            if (section === 'folders' && folderId) {
-                await recordRecentActivity({
-                    type: 'folder',
-                    folderId,
-                });
-                return;
-            }
-
-            // Track supported pages
-            const supportedPages = [
-                '/profile',
-                '/folders',
-                '/tasks',
-                '/schedule',
-                '/gpa',
-                '/math',
-            ];
-
-            if (supportedPages.includes(pathname)) {
-                await recordRecentActivity({
-                    type: 'page',
-                    path: pathname,
-                });
-            }
-        } catch (error) {
-            console.error('Failed to record recent activity:', error);
+        if (!userId) {
+            lastTrackedRef.current = '';
+            return;
         }
-    };
 
-    trackActivity();
-}, [pathname, userId]);
+        const section = pathname.split('/')[1];
+        const folderId = pathname.split('/')[2];
+        let record;
+
+        if (section === 'folders' && folderId) {
+            record = () => recordRecentActivity({ type: 'folder', folderId });
+        } else if (TRACKED_PAGES.includes(pathname)) {
+            record = () => recordRecentActivity({ type: 'page', path: pathname });
+        }
+
+        // The API intentionally accepts only a fixed list of page paths.
+        // Reset on untracked pages so returning to a page records a fresh visit.
+        if (!record) {
+            lastTrackedRef.current = '';
+            return;
+        }
+
+        const visitKey = `${userId}:${pathname}`;
+        if (lastTrackedRef.current === visitKey) return;
+        lastTrackedRef.current = visitKey;
+
+        record().catch((error) => {
+            console.error('Failed to record recent activity:', error);
+        });
+    }, [pathname, userId]);
+
     const handleLogout = () => {
         logout();
         navigate('/login', { replace: true });
@@ -129,18 +122,14 @@ export default function AppLayout({ children, action = null }) {
             </header>
 
             <div className="mx-auto flex w-full max-w-7xl">
-                {/* Sidebar (desktop) */}
                 <aside className="sticky top-[72px] hidden h-[calc(100vh-72px)] w-60 shrink-0 border-r border-white/[0.07] p-4 md:block">
                     {action && <div className="mb-4">{action}</div>}
                     <nav aria-label="Main" className="space-y-1">
-                        {NAV_ITEMS.map((item) => (
-                            <NavItem key={item.to} {...item} />
-                        ))}
+                        {navItems.map((item) => <NavItem key={item.to} {...item} />)}
                     </nav>
                 </aside>
 
                 <div className="min-w-0 flex-1">
-                    {/* Top tab bar (mobile) */}
                     {action && (
                         <div className="px-5 pt-4 md:hidden">
                             <div className="w-40">{action}</div>
@@ -150,9 +139,7 @@ export default function AppLayout({ children, action = null }) {
                         aria-label="Main"
                         className="flex gap-1 overflow-x-auto border-b border-white/[0.07] px-5 py-2 md:hidden"
                     >
-                        {NAV_ITEMS.map((item) => (
-                            <NavItem key={item.to} {...item} compact />
-                        ))}
+                        {navItems.map((item) => <NavItem key={item.to} {...item} compact />)}
                     </nav>
 
                     <div className="flex min-h-[calc(100vh-72px)] flex-col px-5 py-8 sm:px-7 lg:py-10">

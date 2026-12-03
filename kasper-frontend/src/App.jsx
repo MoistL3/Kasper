@@ -3,7 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ProfileProvider } from './context/ProfileContext';
 
-import { ProtectedRoute, PublicRoute } from './components/RouteGuards';
+import { AdminRoute, ProtectedRoute, PublicRoute } from './components/RouteGuards';
 
 import Login from './pages/Login';
 import Register from './pages/Register';
@@ -18,6 +18,7 @@ import FolderDetail from './pages/FolderDetail';
 import GpaCalculator from './pages/GpaCalculator';
 import MathAssistant from './pages/MathAssistant';
 import Review from './pages/Review';
+import Admin from './pages/Admin';
 
 export default function App() {
     return (
@@ -25,69 +26,21 @@ export default function App() {
             <ProfileProvider>
                 <BrowserRouter>
                     <Routes>
-                        {/* Public Routes */}
-                        <Route
-                            path="/login"
-                            element={<PublicRoute><Login /></PublicRoute>}
-                        />
+                        <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
+                        <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />
+                        <Route path="/verify-email" element={<PublicRoute><VerifyEmail /></PublicRoute>} />
 
-                        <Route
-                            path="/register"
-                            element={<PublicRoute><Register /></PublicRoute>}
-                        />
+                        <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
+                        <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+                        <Route path="/review" element={<ProtectedRoute><Review /></ProtectedRoute>} />
+                        <Route path="/schedule" element={<ProtectedRoute><Schedule /></ProtectedRoute>} />
+                        <Route path="/tasks" element={<ProtectedRoute><Tasks /></ProtectedRoute>} />
+                        <Route path="/gpa" element={<ProtectedRoute><GpaCalculator /></ProtectedRoute>} />
+                        <Route path="/math" element={<ProtectedRoute><MathAssistant /></ProtectedRoute>} />
+                        <Route path="/folders" element={<ProtectedRoute><Folders /></ProtectedRoute>} />
+                        <Route path="/folders/:id" element={<ProtectedRoute><FolderDetail /></ProtectedRoute>} />
+                        <Route path="/admin" element={<AdminRoute><Admin /></AdminRoute>} />
 
-                        <Route
-                            path="/verify-email"
-                            element={<PublicRoute><VerifyEmail /></PublicRoute>}
-                        />
-
-                        {/* Home */}
-                        <Route
-                            path="/"
-                            element={<ProtectedRoute><Home /></ProtectedRoute>}
-                        />
-
-                        {/* Protected Routes */}
-                        <Route
-                            path="/profile"
-                            element={<ProtectedRoute><Profile /></ProtectedRoute>}
-                        />
-                        <Route
-                            path="/review"
-                            element={<ProtectedRoute><Review /></ProtectedRoute>}
-                        />
-
-                        <Route
-                            path="/schedule"
-                            element={<ProtectedRoute><Schedule /></ProtectedRoute>}
-                        />
-
-                        <Route
-                            path="/tasks"
-                            element={<ProtectedRoute><Tasks /></ProtectedRoute>}
-                        />
-
-                        <Route
-                            path="/gpa"
-                            element={<ProtectedRoute><GpaCalculator /></ProtectedRoute>}
-                        />
-
-                        <Route
-                            path="/math"
-                            element={<ProtectedRoute><MathAssistant /></ProtectedRoute>}
-                        />
-
-                        <Route
-                            path="/folders"
-                            element={<ProtectedRoute><Folders /></ProtectedRoute>}
-                        />
-
-                        <Route
-                            path="/folders/:id"
-                            element={<ProtectedRoute><FolderDetail /></ProtectedRoute>}
-                        />
-
-                        {/* Unknown Routes */}
                         <Route path="*" element={<Navigate to="/" replace />} />
                     </Routes>
                 </BrowserRouter>

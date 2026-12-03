@@ -1,18 +1,32 @@
 import api from './axios';
 
-const get = async (url, params) => (await api.get(url, { params })).data.data;
+const dataOf = (response) => response.data.data;
 
-export const getStats = async () => (await get('/admin/stats')).stats;
+export const getAdminStats = async () => dataOf(await api.get('/admin/stats')).stats;
 
-export const listUsers = ({ search, page }) =>
-    get('/admin/users', { search: search || undefined, page, limit: 20 });
+export const getAdminUsers = async ({ search = '', page = 1, limit = 20 } = {}) =>
+    dataOf(await api.get('/admin/users', { params: { search, page, limit } }));
 
-export const getUser = (id) => get(`/admin/users/${id}`);
-export const getUserFolders = async (id) => (await get(`/admin/users/${id}/folders`)).folders;
-export const getUserFiles = (id, folderId) => get(`/admin/users/${id}/folders/${folderId}/files`);
-export const getUserTasks = async (id) => (await get(`/admin/users/${id}/tasks`)).tasks;
-export const getUserSchedule = async (id) => (await get(`/admin/users/${id}/schedule`)).schedule;
-export const getUserReviews = async (id) => (await get(`/admin/users/${id}/reviews`)).reviews;
+export const getAdminUserDetail = async (userId) =>
+    dataOf(await api.get(`/admin/users/${userId}`));
 
-export const setUserActive = async (id, isActive) =>
-    (await api.patch(`/admin/users/${id}/status`, { isActive })).data.data.user;
+export const setAdminUserStatus = async (userId, isActive) =>
+    dataOf(await api.patch(`/admin/users/${userId}/status`, { isActive })).user;
+
+export const getAdminUserFolders = async (userId) =>
+    dataOf(await api.get(`/admin/users/${userId}/folders`)).folders;
+
+export const getAdminUserFiles = async (userId, folderId) =>
+    dataOf(await api.get(`/admin/users/${userId}/folders/${folderId}/files`));
+
+export const getAdminUserTasks = async (userId) =>
+    dataOf(await api.get(`/admin/users/${userId}/tasks`)).tasks;
+
+export const getAdminUserSchedule = async (userId) =>
+    dataOf(await api.get(`/admin/users/${userId}/schedule`)).schedule;
+
+export const getAdminUserReviews = async (userId) =>
+    dataOf(await api.get(`/admin/users/${userId}/reviews`)).reviews;
+
+export const getAdminAuditLog = async () =>
+    dataOf(await api.get('/admin/audit-log')).entries;

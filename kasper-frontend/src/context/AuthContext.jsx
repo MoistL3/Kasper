@@ -1,44 +1,81 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import api from '../api/axios';
+import api, { AUTH_UNAUTHORIZED_EVENT } from '../api/axios';
 
 const AuthContext = createContext(null);
+
+const removeStoredToken = () => {
+    try {
+        localStorage.removeItem('kasper_token');
+    } catch {
+        // Keep the in-memory session consistent even if browser storage is unavailable.
+    }
+};
+
+const storeToken = (token) => {
+    try {
+        localStorage.setItem('kasper_token', token);
+    } catch {
+        throw new Error('Your browser is blocking local storage. Enable it to keep your session signed in.');
+    }
+};
 
 export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
 
-    // Restore session on page reload using GET /api/auth/me
     useEffect(() => {
-        const verifySession = async () => {
-            const token = localStorage.getItem('kasper_token');
-            if (!token) {
+        let cancelled = false;
+
+        const clearSession = () => {
+            removeStoredToken();
+            if (!cancelled) {
+                setUser(null);
                 setLoading(false);
+            }
+        };
+
+        window.addEventListener(AUTH_UNAUTHORIZED_EVENT, clearSession);
+
+        const verifySession = async () => {
+            let token = null;
+            try {
+                token = localStorage.getItem('kasper_token');
+            } catch {
+                // Treat inaccessible storage as a signed-out state.
+            }
+
+            if (!token) {
+                if (!cancelled) setLoading(false);
                 return;
             }
 
             try {
                 const res = await api.get('/auth/me');
-                setUser(res.data.data.user);
+                if (!cancelled) setUser(res.data.data.user);
             } catch {
-                localStorage.removeItem('kasper_token');
-                setUser(null);
+                removeStoredToken();
+                if (!cancelled) setUser(null);
             } finally {
-                setLoading(false);
+                if (!cancelled) setLoading(false);
             }
         };
 
         verifySession();
+        return () => {
+            cancelled = true;
+            window.removeEventListener(AUTH_UNAUTHORIZED_EVENT, clearSession);
+        };
     }, []);
 
     const login = async (email, password) => {
         const res = await api.post('/auth/login', { email, password });
         const { user: loggedUser, token } = res.data.data;
-        localStorage.setItem('kasper_token', token);
+        storeToken(token);
         setUser(loggedUser);
         return loggedUser;
     };
 
-    // مبترجعش token ومبتسجّلش دخول: بترجّع الإيميل بس، واليوزر بيكمل في صفحة التحقق
+    // Registration does not create a session; the user signs in after email verification.
     const register = async ({ name, email, password, college, department }) => {
         const res = await api.post('/auth/register', { name, email, password, college, department });
         return res.data.data.email;
@@ -47,7 +84,7 @@ export function AuthProvider({ children }) {
     const verifyEmail = async (email, code) => {
         const res = await api.post('/auth/verify-email', { email, code });
         const { user: verifiedUser, token } = res.data.data;
-        localStorage.setItem('kasper_token', token);
+        storeToken(token);
         setUser(verifiedUser);
         return verifiedUser;
     };
@@ -57,14 +94,12 @@ export function AuthProvider({ children }) {
     };
 
     const logout = () => {
-        localStorage.removeItem('kasper_token');
+        removeStoredToken();
         setUser(null);
     };
 
     return (
-        <AuthContext.Provider
-            value={{ user, loading, login, register, verifyEmail, resendCode, logout }}
-        >
+        <AuthContext.Provider value={{ user, loading, login, register, verifyEmail, resendCode, logout }}>
             {children}
         </AuthContext.Provider>
     );
