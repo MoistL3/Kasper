@@ -11,6 +11,8 @@ const errorHandler = require('./middlewares/error-middleware');
 const { NotFoundError } = require('./utils/errors');
 const recentRoutes = require('./routes/recent-routes');
 const reviewRoutes = require('./routes/review-routes');
+const adminRoutes = require('./routes/admin-routes');
+
 const app = express();
 
 app.use(cors());
@@ -37,6 +39,8 @@ app.use('/api/recent', recentRoutes);
 app.use('/api/reviews', reviewRoutes);
 app.use('/api/tasks', taskRoutes);
 app.use('/api/math', mathRoutes);
+app.use('/api/admin', adminRoutes);
+
 
 // Anything that didn't match a route above
 app.use((req, res, next) => {

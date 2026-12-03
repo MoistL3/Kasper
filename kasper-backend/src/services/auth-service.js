@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken');
 const { User } = require('../models/User.js');
 const { is_valid_pair } = require('../config/academic-data.js');
 const { send_verification_email } = require('./mail-service.js');
+const { apply_admin_role } = require('../config/admin.js');
 const {
     BadRequestError,
     UnauthorizedError,
@@ -186,7 +187,8 @@ const verify_email = async ({ email, code } = {}) => {
     }
 
     user.isEmailVerified = true;
-    user.verificationCodeHash = null; // الكود يُستخدم مرة واحدة
+    apply_admin_role(user);
+    user.verificationCodeHash = null;
     user.verificationExpiresAt = null;
     user.verificationAttempts = 0;
     await user.save({ validateBeforeSave: false });
@@ -242,6 +244,7 @@ const login_user = async ({ email, password } = {}) => {
         throw new ForbiddenError('Please verify your email before signing in', 'EMAIL_NOT_VERIFIED');
     }
 
+    apply_admin_role(user);                 // <-- جديد
     user.lastLoginAt = new Date();
     await user.save({ validateBeforeSave: false }); // password here is the hash; skip re-validation
 
