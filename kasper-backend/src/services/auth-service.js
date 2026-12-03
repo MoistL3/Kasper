@@ -208,10 +208,11 @@ const resend_verification_code = async ({ email } = {}) => {
         isActive: true,
     }).select('+verificationSentAt');
 
-    // مفيش حساب أو متأكد بالفعل: نرجع بهدوء (الـ controller بيرد برسالة موحدة)
-    if (!user) return;
+    // Keep the public response identical for pending, unknown and verified emails.
+    // During the cooldown we silently skip sending another message instead of
+    // returning 429, which would reveal that the address belongs to a pending account.
+    if (!user || cooldown_left_ms(user) > 0) return;
 
-    assert_cooldown_passed(user);
     await issue_verification_code(user);
 };
 

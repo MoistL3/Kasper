@@ -55,7 +55,11 @@ const validate_images = (images) => {
     }
 
     return images.map((url) => {
-        if (typeof url !== 'string' || url.length > MAX_DATA_URL_CHARS) {
+        // Wrong input types are malformed requests (400), not oversized uploads (413).
+        if (typeof url !== 'string') {
+            throw new BadRequestError('Images must be JPEG, PNG or WebP data URLs');
+        }
+        if (url.length > MAX_DATA_URL_CHARS) {
             throw new AppError(`Each image must be smaller than ${MAX_IMAGE_BYTES / (1024 * 1024)}MB`, 413);
         }
         const match = DATA_URL_RE.exec(url);
