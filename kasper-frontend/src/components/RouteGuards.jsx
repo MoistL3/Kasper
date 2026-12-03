@@ -36,3 +36,13 @@ export function PublicRoute({ children }) {
 
     return children;
 }
+
+export function AdminRoute({ children }) {
+    const { user } = useAuth();
+    // ProtectedRoute handles "loading" and "not signed in" first
+    return (
+        <ProtectedRoute>
+            {user?.role === 'admin' ? children : <Navigate to="/" replace />}
+        </ProtectedRoute>
+    );
+}

@@ -7,6 +7,8 @@ import { recordRecentActivity } from '../api/recent';
 import Avatar from './Avatar';
 import { Icon, Logo } from './UI';
 
+
+const ADMIN_ITEM = { to: '/admin', label: 'Admin', icon: 'shield' };
 const NAV_ITEMS = [
     { to: '/', label: 'Home', icon: 'home' },
     { to: '/profile', label: 'Profile', icon: 'user' },
@@ -44,7 +46,7 @@ export default function AppLayout({ children, action = null }) {
     const { user, logout } = useAuth();
     const { profile } = useProfile();
     const navigate = useNavigate();
-
+    const items = user?.role === 'admin' ? [...NAV_ITEMS, ADMIN_ITEM] : NAV_ITEMS;
     const { pathname } = useLocation();
 
     const userId = user?.id ?? user?._id;
