@@ -14,7 +14,7 @@ const userSchema = new mongoose.Schema(
         email: {
             type: String,
             required: [true, 'Email is required'],
-            unique: true, // بيعمل Unique Index تلقائياً ويمنع تكرار الإيميل
+            unique: true, // بيعمل Unique Index  ويمنع تكرار الإيميل
             lowercase: true, // بيحول الإيميل لحروف صغيرة قبل الحفظ
             trim: true,
             match: [/^\S+@\S+\.\S+$/, 'Please provide a valid email address'],
