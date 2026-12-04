@@ -1,6 +1,8 @@
 const { AppError, BadRequestError, TooManyRequestsError } = require('../utils/errors.js');
 const { get_llm_providers, get_vision_provider, REQUEST_TIMEOUT_MS } = require('../config/llm.js');
 const { detect_image_type } = require('../utils/image-type.js');
+const { MathMessage } = require('../models/MathMessage.js');
+const math_conversation_service = require('./math-conversation-service.js');
 
 // Small on purpose: free plans have tight tokens-per-minute limits (history is re-sent on every request).
 // Raise these when you move to a paid plan.
@@ -179,13 +181,71 @@ const call_provider = async (provider, messages) => {
     return { reply, truncated };
 };
 
-const ask_math_assistant = async ({ messages } = {}) => {
+const ask_math_assistant = async (user_id, { messages, conversationId, clientMessageId } = {}) => {
     const history = validate_messages(messages);
+    if (
+        typeof clientMessageId !== 'string' ||
+        clientMessageId.trim() === '' ||
+        clientMessageId.length > 100
+    ) {
+        throw new BadRequestError('Please provide a valid client message id');
+    }
+
+    const conversation = await math_conversation_service.find_conversation(user_id, conversationId);
+    const latest_message = history.at(-1);
+    const has_images = Array.isArray(latest_message.content);
+    const content = has_images ? latest_message.content[0].text : latest_message.content;
+    const images = has_images
+        ? latest_message.content.slice(1).map((part) => part.image_url.url)
+        : [];
+    const prior_user_message = await MathMessage.findOne({
+        conversation: conversation._id,
+        user: user_id,
+        clientMessageId,
+        role: 'user',
+    });
+
+    if (!prior_user_message) {
+        await MathMessage.create({
+            conversation: conversation._id,
+            user: user_id,
+            clientMessageId,
+            role: 'user',
+            content,
+            images,
+        });
+    } else if (
+        prior_user_message.content !== content ||
+        JSON.stringify(prior_user_message.images) !== JSON.stringify(images)
+    ) {
+        throw new BadRequestError('Client message id was already used');
+    }
+
+    const prior_answer = await MathMessage.findOne({
+        conversation: conversation._id,
+        user: user_id,
+        clientMessageId,
+        role: 'assistant',
+    });
+    if (prior_answer) {
+        return {
+            reply: prior_answer.content,
+            truncated: prior_answer.truncated,
+            conversationId: String(conversation._id),
+        };
+    }
+
+    if (conversation.title === 'New conversation') {
+        const title = has_images ? 'Image question' : content || 'New conversation';
+        conversation.title = title.slice(0, 100);
+    }
+    conversation.updatedAt = new Date();
+    await conversation.save();
 
     // The latest message is an array only when it carries images
-    const has_images = Array.isArray(history.at(-1).content);
+    const latest_has_images = Array.isArray(latest_message.content);
     let providers;
-    if (has_images) {
+    if (latest_has_images) {
         const vision = get_vision_provider();
         if (!vision) {
             console.error('[math] LLM_VISION_BASE_URL / LLM_VISION_API_KEY / LLM_VISION_MODEL are missing in .env');
@@ -206,7 +266,18 @@ const ask_math_assistant = async ({ messages } = {}) => {
 
     for (const provider of providers) {
         try {
-            return await call_provider(provider, payload);
+            const result = await call_provider(provider, payload);
+            await MathMessage.create({
+                conversation: conversation._id,
+                user: user_id,
+                clientMessageId,
+                role: 'assistant',
+                content: result.reply,
+                truncated: result.truncated,
+            });
+            conversation.updatedAt = new Date();
+            await conversation.save();
+            return { ...result, conversationId: String(conversation._id) };
         } catch (error) {
             if (!(error instanceof ProviderError)) throw error;
 

@@ -3,7 +3,12 @@ import AppLayout from '../components/AppLayout';
 import AnswerPreview from '../components/AnswerPreview';
 import MathMarkdown from '../components/MathMarkdown';
 import { Alert, Icon } from '../components/UI';
-import { askMath } from '../api/math';
+import {
+    askMath,
+    createMathConversation,
+    getMathConversation,
+    getMathConversations,
+} from '../api/math';
 import { fileToDataUrl } from '../utils/image';
 
 const MAX_INPUT_LENGTH = 1500; // keep in sync with the backend limit
@@ -26,9 +31,22 @@ const errorMessage = (err, fallback) => err.response?.data?.message || fallback;
 let nextMessageId = 1;
 let nextImageId = 1;
 const createMessage = (role, content, extra = {}) => ({ id: nextMessageId++, role, content, ...extra });
+const createClientMessageId = () =>
+    globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+const fromSavedMessage = (message) => ({
+    ...message,
+    id: message.id,
+    images: message.images ?? [],
+});
+const titleFromMessage = (message) =>
+    message?.content?.trim().slice(0, 100) || (message?.images?.length ? 'Image question' : 'New conversation');
 
 export default function MathAssistant() {
     const [messages, setMessages] = useState([]);
+    const [conversations, setConversations] = useState([]);
+    const [selectedConversationId, setSelectedConversationId] = useState('');
+    const [loadingHistory, setLoadingHistory] = useState(true);
+    const [loadingConversation, setLoadingConversation] = useState(false);
     const [input, setInput] = useState('');
     const [images, setImages] = useState([]); // [{ id, dataUrl }] waiting to be sent
     const [processing, setProcessing] = useState(false); // shrinking the picked photos
@@ -37,7 +55,8 @@ export default function MathAssistant() {
     const [copiedId, setCopiedId] = useState(null);
     const [previewContent, setPreviewContent] = useState(null); // answer shown in the paper preview
 
-    const requestIdRef = useRef(0); // lets us ignore the answer of a request the user already cleared
+    const requestIdRef = useRef(0); // lets us ignore an answer after switching chats
+    const conversationLoadIdRef = useRef(0);
     const bottomRef = useRef(null);
     const textareaRef = useRef(null);
     const fileInputRef = useRef(null);
@@ -45,17 +64,81 @@ export default function MathAssistant() {
     const closePreview = useCallback(() => setPreviewContent(null), []);
 
     useEffect(() => {
+        let cancelled = false;
+        const loadHistory = async () => {
+            try {
+                const saved = await getMathConversations();
+                if (cancelled) return;
+                setConversations(saved);
+
+                if (saved.length > 0) {
+                    setLoadingConversation(true);
+                    const latest = await getMathConversation(saved[0].id);
+                    if (cancelled) return;
+                    setSelectedConversationId(saved[0].id);
+                    const restoredMessages = latest.messages.map(fromSavedMessage);
+                    setMessages(restoredMessages);
+                    if (restoredMessages.at(-1)?.role === 'user') {
+                        setError('The last question did not receive an answer. You can try it again.');
+                    }
+                }
+            } catch (err) {
+                if (!cancelled) {
+                    setError(errorMessage(err, 'Could not load your saved conversations.'));
+                }
+            } finally {
+                if (!cancelled) {
+                    setLoadingHistory(false);
+                    setLoadingConversation(false);
+                }
+            }
+        };
+
+        loadHistory();
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
+    useEffect(() => {
         if (messages.length > 0 || sending) {
             bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
         }
     }, [messages, sending, error]);
 
-    async function run(history) {
+    async function run(history, conversationId = selectedConversationId) {
         const requestId = ++requestIdRef.current;
         setError('');
         setSending(true);
         try {
-            const { reply, truncated } = await askMath(history);
+            let activeConversationId = conversationId;
+            if (!activeConversationId) {
+                const conversation = await createMathConversation();
+                if (requestId !== requestIdRef.current) return;
+                activeConversationId = conversation.id;
+                setSelectedConversationId(conversation.id);
+                setConversations((current) => [conversation, ...current]);
+            }
+
+            const firstQuestion = history.find((message) => message.role === 'user');
+            const title = titleFromMessage(firstQuestion);
+            const updatedAt = new Date().toISOString();
+            setConversations((current) => {
+                const existing = current.find((item) => item.id === activeConversationId);
+                const updated = {
+                    ...(existing ?? { id: activeConversationId, createdAt: updatedAt }),
+                    title: existing?.title && existing.title !== 'New conversation' ? existing.title : title,
+                    updatedAt,
+                };
+                return [updated, ...current.filter((item) => item.id !== activeConversationId)];
+            });
+
+            const lastUserMessage = history.at(-1);
+            const { reply, truncated } = await askMath(
+                activeConversationId,
+                lastUserMessage.clientMessageId,
+                history
+            );
             if (requestId !== requestIdRef.current) return;
             setMessages((prev) => [...prev, createMessage('assistant', reply, { truncated })]);
         } catch (err) {
@@ -125,7 +208,10 @@ export default function MathAssistant() {
         }
 
         const extra = images.length > 0 ? { images: images.map((image) => image.dataUrl) } : {};
-        const next = [...messages, createMessage('user', content, extra)];
+        const next = [
+            ...messages,
+            createMessage('user', content, { ...extra, clientMessageId: createClientMessageId() }),
+        ];
         setMessages(next);
         setInput('');
         setImages([]);
@@ -150,13 +236,49 @@ export default function MathAssistant() {
         textareaRef.current?.focus();
     }
 
-    function clearChat() {
+    function startNewChat() {
         requestIdRef.current += 1; // invalidates any request still in flight
+        conversationLoadIdRef.current += 1;
+        setSelectedConversationId('');
         setMessages([]);
         setInput('');
         setImages([]);
         setError('');
         setSending(false);
+        setLoadingConversation(false);
+        setPreviewContent(null);
+    }
+
+    async function openConversation(conversationId) {
+        if (!conversationId) {
+            startNewChat();
+            return;
+        }
+
+        const loadId = ++conversationLoadIdRef.current;
+        requestIdRef.current += 1;
+        setSending(false);
+        setLoadingConversation(true);
+        setError('');
+        try {
+            const saved = await getMathConversation(conversationId);
+            if (loadId !== conversationLoadIdRef.current) return;
+            setSelectedConversationId(conversationId);
+            const restoredMessages = saved.messages.map(fromSavedMessage);
+            setMessages(restoredMessages);
+            setInput('');
+            setImages([]);
+            setPreviewContent(null);
+            if (restoredMessages.at(-1)?.role === 'user') {
+                setError('The last question did not receive an answer. You can try it again.');
+            }
+        } catch (err) {
+            if (loadId === conversationLoadIdRef.current) {
+                setError(errorMessage(err, 'Could not open this conversation.'));
+            }
+        } finally {
+            if (loadId === conversationLoadIdRef.current) setLoadingConversation(false);
+        }
     }
 
     async function handleCopy(message) {
@@ -173,6 +295,8 @@ export default function MathAssistant() {
     const canSend =
         !sending &&
         !processing &&
+        !loadingHistory &&
+        !loadingConversation &&
         (input.trim() !== '' || images.length > 0) &&
         input.length <= MAX_INPUT_LENGTH;
 
@@ -189,20 +313,42 @@ export default function MathAssistant() {
                     </p>
                 </div>
 
-                {messages.length > 0 && (
+                <div className="flex items-center gap-2">
+                    <label className="sr-only" htmlFor="saved-conversations">
+                        Saved conversations
+                    </label>
+                    <select
+                        id="saved-conversations"
+                        value={selectedConversationId}
+                        onChange={(event) => openConversation(event.target.value)}
+                        disabled={loadingHistory || loadingConversation || sending || processing}
+                        className="h-9 max-w-52 rounded-lg border border-white/[0.09] bg-[#111720] px-3 text-xs text-slate-300 outline-none transition focus:border-violet-500/60 disabled:opacity-50"
+                    >
+                        <option value="">New conversation</option>
+                        {conversations.map((conversation) => (
+                            <option key={conversation.id} value={conversation.id}>
+                                {conversation.title}
+                            </option>
+                        ))}
+                    </select>
                     <button
                         type="button"
-                        onClick={clearChat}
-                        className="h-9 rounded-lg border border-white/[0.09] px-3 text-xs font-medium text-slate-400 transition hover:border-red-500/30 hover:bg-red-500/[0.06] hover:text-red-300"
+                        onClick={startNewChat}
+                        disabled={loadingHistory || loadingConversation || sending || processing}
+                        className="h-9 rounded-lg border border-white/[0.09] px-3 text-xs font-medium text-slate-400 transition hover:bg-white/[0.04] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                        Clear chat
+                        New chat
                     </button>
-                )}
+                </div>
             </div>
 
             <div className="flex w-full max-w-4xl flex-1 flex-col">
                 <div role="log" aria-live="polite" className="flex-1 space-y-5 pb-6">
-                    {messages.length === 0 && !sending && (
+                    {(loadingHistory || loadingConversation) && (
+                        <p className="py-8 text-center text-sm text-slate-500">Loading saved conversation...</p>
+                    )}
+
+                    {messages.length === 0 && !sending && !loadingHistory && !loadingConversation && (
                         <section className="flex flex-col items-center rounded-2xl border border-dashed border-white/10 px-6 py-12 text-center">
                             <div className="flex size-12 items-center justify-center rounded-xl border border-violet-400/20 bg-violet-500/10 text-violet-300">
                                 <Icon name="sparkles" className="size-6" />
@@ -362,7 +508,7 @@ export default function MathAssistant() {
                         <button
                             type="button"
                             aria-label="Attach an image"
-                            disabled={sending || processing || images.length >= MAX_IMAGES}
+                            disabled={sending || processing || loadingHistory || loadingConversation || images.length >= MAX_IMAGES}
                             onClick={() => fileInputRef.current?.click()}
                             className="flex size-[52px] shrink-0 items-center justify-center rounded-xl border border-white/10 text-slate-400 transition hover:border-violet-400/40 hover:text-violet-300 disabled:cursor-not-allowed disabled:opacity-50"
                         >
@@ -374,7 +520,7 @@ export default function MathAssistant() {
                             dir="auto"
                             rows={2}
                             value={input}
-                            disabled={sending}
+                            disabled={sending || loadingHistory || loadingConversation}
                             aria-label="Your math question"
                             placeholder="Type a problem, or attach / paste a photo of it"
                             onChange={(event) => setInput(event.target.value)}

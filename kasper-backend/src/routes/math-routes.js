@@ -23,6 +23,9 @@ const math_json_parser = express.json({ limit: '10mb' });
 
 router.use(protect); // private: only signed-in users can spend the quota
 
+router.get('/conversations', math_controller.list_conversations);
+router.post('/conversations', math_controller.create_conversation);
+router.get('/conversations/:id', math_controller.get_conversation);
 router.post('/chat', per_minute, per_day, math_json_parser, math_controller.ask_math);
 
 module.exports = router;
