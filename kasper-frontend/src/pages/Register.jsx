@@ -4,7 +4,13 @@ import { useAuth } from '../context/AuthContext';
 import { Alert, AuthLayout, Field, Icon, SelectField } from '../components/UI';
 import { getAcademicStructure } from '../api/academic';
 
+const ACCOUNT_TYPES = [
+    ['student', 'Student'],
+    ['admin', 'Admin'],
+];
+
 export default function Register() {
+    const [accountType, setAccountType] = useState('student');
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
     const [college, setCollege] = useState('');
@@ -18,6 +24,7 @@ export default function Register() {
 
     const { register } = useAuth();
     const navigate = useNavigate();
+    const isAdmin = accountType === 'admin';
 
     useEffect(() => {
         let cancelled = false;
@@ -36,10 +43,14 @@ export default function Register() {
     const colleges = structure ? Object.keys(structure) : [];
     const departments = structure && college ? structure[college] ?? [] : [];
 
-    // لو الكلية اتغيرت، القسم القديم ممكن مايبقاش تابع لها
     function handleCollegeChange(value) {
         setCollege(value);
         setDepartment('');
+    }
+
+    function handleTypeChange(type) {
+        setAccountType(type);
+        setError('');
     }
 
     async function handleSubmit(event) {
@@ -55,7 +66,7 @@ export default function Register() {
             setError('Please provide a valid email address.');
             return;
         }
-        if (!college || !department) {
+        if (!isAdmin && (!college || !department)) {
             setError('Please select your college and department.');
             return;
         }
@@ -66,14 +77,11 @@ export default function Register() {
 
         setSubmitting(true);
         try {
-            const registeredEmail = await register({
-                name: trimmedName,
-                email: email.trim(),
-                password,
-                college,
-                department,
-            });
-            // مفيش دخول لسه: لازم يأكد الإيميل الأول
+            const registeredEmail = await register(
+                isAdmin
+                    ? { name: trimmedName, email: email.trim(), password }
+                    : { name: trimmedName, email: email.trim(), password, college, department, accountType }
+            );
             navigate('/verify-email', { state: { email: registeredEmail }, replace: true });
         } catch (err) {
             setError(
@@ -87,19 +95,46 @@ export default function Register() {
     return (
         <AuthLayout>
             <section className="auth-card w-full max-w-[430px] rounded-2xl border border-white/[0.08] bg-[#11161f]/90 p-6 shadow-2xl shadow-black/30 backdrop-blur-xl sm:p-9">
-                <div className="mb-8">
+                <div className="mb-6">
                     <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-violet-400">
                         Get started
                     </p>
                     <h1 className="text-[28px] font-semibold tracking-[-0.04em] text-white">
                         Create your account
                     </h1>
-                    <p className="mt-2 text-sm text-slate-500">Your next workspace is just a moment away.</p>
+                    <p className="mt-2 text-sm text-slate-500">
+                        {isAdmin
+                            ? 'Only emails approved by the team can create an admin account.'
+                            : 'Your next workspace is just a moment away.'}
+                    </p>
+                </div>
+
+                <div
+                    role="group"
+                    aria-label="Account type"
+                    className="mb-6 grid grid-cols-2 rounded-xl border border-white/10 bg-[#111720] p-1"
+                >
+                    {ACCOUNT_TYPES.map(([key, label]) => (
+                        <button
+                            key={key}
+                            type="button"
+                            aria-pressed={accountType === key}
+                            disabled={submitting}
+                            onClick={() => handleTypeChange(key)}
+                            className={`h-9 rounded-lg text-xs font-semibold transition disabled:opacity-60 ${
+                                accountType === key
+                                    ? 'bg-violet-500 text-white'
+                                    : 'text-slate-400 hover:text-white'
+                            }`}
+                        >
+                            {label}
+                        </button>
+                    ))}
                 </div>
 
                 <form onSubmit={handleSubmit} className="space-y-5">
                     {error && <Alert message={error} />}
-                    {structureFailed && (
+                    {!isAdmin && structureFailed && (
                         <Alert message="Could not load colleges. Please refresh the page." />
                     )}
 
@@ -122,23 +157,27 @@ export default function Register() {
                         disabled={submitting}
                     />
 
-                    <SelectField
-                        label="College"
-                        placeholder={structure ? 'Select your college' : 'Loading...'}
-                        value={college}
-                        onChange={handleCollegeChange}
-                        options={colleges}
-                        disabled={submitting || !structure}
-                    />
+                    {!isAdmin && (
+                        <>
+                            <SelectField
+                                label="College"
+                                placeholder={structure ? 'Select your college' : 'Loading...'}
+                                value={college}
+                                onChange={handleCollegeChange}
+                                options={colleges}
+                                disabled={submitting || !structure}
+                            />
 
-                    <SelectField
-                        label="Department"
-                        placeholder={college ? 'Select your department' : 'Select a college first'}
-                        value={department}
-                        onChange={setDepartment}
-                        options={departments}
-                        disabled={submitting || !college}
-                    />
+                            <SelectField
+                                label="Department"
+                                placeholder={college ? 'Select your department' : 'Select a college first'}
+                                value={department}
+                                onChange={setDepartment}
+                                options={departments}
+                                disabled={submitting || !college}
+                            />
+                        </>
+                    )}
 
                     <Field
                         label="Password"
@@ -153,10 +192,10 @@ export default function Register() {
 
                     <button
                         type="submit"
-                        disabled={submitting || !structure}
+                        disabled={submitting || (!isAdmin && !structure)}
                         className="group flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-violet-500 text-sm font-semibold text-white shadow-lg shadow-violet-950/30 transition hover:bg-violet-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-400 disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                        {submitting ? 'Creating account...' : 'Create account'}
+                        {submitting ? 'Creating account...' : isAdmin ? 'Create admin account' : 'Create account'}
                         {!submitting && (
                             <Icon
                                 name="arrow"

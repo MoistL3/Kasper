@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const { COLLEGES } = require('../config/academic-data.js');
+const { is_admin_email } = require('../config/admin.js');
 
 const userSchema = new mongoose.Schema(
     {
@@ -31,12 +32,12 @@ const userSchema = new mongoose.Schema(
         },
         college: {
             type: String,
-            required: [true, 'College is required'],
+            required: [function () { return !is_admin_email(this.email); }, 'College is required'],
             enum: { values: COLLEGES, message: 'Invalid college' },
         },
         department: {
             type: String,
-            required: [true, 'Department is required'],
+            required: [function () { return !is_admin_email(this.email); }, 'Department is required'],
             // مفيش enum هنا: القسم بيعتمد على الكلية، فالتحقق من الزوج بيتم في auth-service
         },
         isEmailVerified: {

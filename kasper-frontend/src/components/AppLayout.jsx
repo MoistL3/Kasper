@@ -7,9 +7,11 @@ import { recordRecentActivity } from '../api/recent';
 import Avatar from './Avatar';
 import { Icon, Logo } from './UI';
 
+const PROFILE_ITEM = { to: '/profile', label: 'Profile', icon: 'user' };
+
 const NAV_ITEMS = [
     { to: '/', label: 'Home', icon: 'home' },
-    { to: '/profile', label: 'Profile', icon: 'user' },
+    PROFILE_ITEM,
     { to: '/folders', label: 'Folders', icon: 'folder' },
     { to: '/tasks', label: 'Tasks', icon: 'tasks' },
     { to: '/schedule', label: 'Schedule', icon: 'calendar' },
@@ -50,7 +52,7 @@ export default function AppLayout({ children, action = null }) {
     const lastTrackedRef = useRef('');
 
     const userId = user?.id ?? user?._id;
-    const navItems = user?.role === 'admin' ? [...NAV_ITEMS, ADMIN_ITEM] : NAV_ITEMS;
+    const navItems = user?.role === 'admin' ? [ADMIN_ITEM, PROFILE_ITEM] : NAV_ITEMS;
 
     useEffect(() => {
         if (!userId) {

@@ -84,6 +84,7 @@ export default function Profile() {
         );
     }
 
+
     const bio = bioDraft ?? profile.bio ?? '';
     const isDirty = bioDraft !== null && bioDraft !== (profile.bio ?? '');
 
@@ -244,8 +245,12 @@ export default function Profile() {
                     <div className="mt-3">
                         <InfoRow label="Name" value={user?.name} />
                         <InfoRow label="Email" value={user?.email} />
-                        <InfoRow label="College" value={user?.college || '—'} />
-                        <InfoRow label="Department" value={user?.department || '—'} />
+                        {user?.role !== 'admin' && (
+                            <>
+                                <InfoRow label="College" value={user?.college || '—'} />
+                                <InfoRow label="Department" value={user?.department || '—'} />
+                            </>
+                        )}
                         <InfoRow label="Role" value={user?.role || 'student'} />
                     </div>
 
@@ -285,56 +290,57 @@ export default function Profile() {
                 </section>
             </div>
 
-            {/* Add to Cart / Selection & Review */}
-            <div className="mt-8 grid max-w-4xl items-start gap-6 lg:grid-cols-[1fr_320px]">
-                <section className="rounded-2xl border border-white/[0.08] bg-[#11161f]/90 p-6">
-                    <p className="text-xs font-medium uppercase tracking-[0.14em] text-slate-500">
-                        Quick selection
-                    </p>
-                    <h2 className="mt-1 text-sm font-semibold text-white">
-                        Available items
-                    </h2>
-                    <p className="mt-1 text-xs text-slate-500">
-                        Add or remove items to stage and review your selection.
-                    </p>
+            {user?.role !== 'admin' && (
+                <div className="mt-8 grid max-w-4xl items-start gap-6 lg:grid-cols-[1fr_320px]">
+                    <section className="rounded-2xl border border-white/[0.08] bg-[#11161f]/90 p-6">
+                        <p className="text-xs font-medium uppercase tracking-[0.14em] text-slate-500">
+                            Quick selection
+                        </p>
+                        <h2 className="mt-1 text-sm font-semibold text-white">
+                            Available items
+                        </h2>
+                        <p className="mt-1 text-xs text-slate-500">
+                            Add or remove items to stage and review your selection.
+                        </p>
 
-                    <ul className="mt-4 space-y-2.5">
-                        {HOME_ITEMS.map((item) => {
-                            const selected = cartItems.some((i) => i.id === item.id);
-                            return (
-                                <li
-                                    key={item.id}
-                                    className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-[#111720] px-3.5 py-2.5"
-                                >
-                                    <div className="min-w-0">
-                                        <p className="truncate text-sm font-medium text-white">{item.title}</p>
-                                        <p className="text-xs text-slate-500">{item.category}</p>
-                                    </div>
-
-                                    <button
-                                        type="button"
-                                        aria-pressed={selected}
-                                        onClick={() => toggleCartItem(item)}
-                                        className={`shrink-0 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
-                                            selected
-                                                ? 'border-emerald-400/30 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
-                                                : 'border-white/10 bg-[#0c1017] text-slate-200 hover:border-violet-400/50 hover:text-white'
-                                        }`}
+                        <ul className="mt-4 space-y-2.5">
+                            {HOME_ITEMS.map((item) => {
+                                const selected = cartItems.some((i) => i.id === item.id);
+                                return (
+                                    <li
+                                        key={item.id}
+                                        className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-[#111720] px-3.5 py-2.5"
                                     >
-                                        {selected ? 'Added ✓' : '+ Add'}
-                                    </button>
-                                </li>
-                            );
-                        })}
-                    </ul>
-                </section>
+                                        <div className="min-w-0">
+                                            <p className="truncate text-sm font-medium text-white">{item.title}</p>
+                                            <p className="text-xs text-slate-500">{item.category}</p>
+                                        </div>
 
-                <SelectionCart
-                    items={cartItems}
-                    onRemove={removeCartItem}
-                    onClear={clearCartItems}
-                />
-            </div>
+                                        <button
+                                            type="button"
+                                            aria-pressed={selected}
+                                            onClick={() => toggleCartItem(item)}
+                                            className={`shrink-0 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                                                selected
+                                                    ? 'border-emerald-400/30 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+                                                    : 'border-white/10 bg-[#0c1017] text-slate-200 hover:border-violet-400/50 hover:text-white'
+                                            }`}
+                                        >
+                                            {selected ? 'Added ✓' : '+ Add'}
+                                        </button>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    </section>
+
+                    <SelectionCart
+                        items={cartItems}
+                        onRemove={removeCartItem}
+                        onClear={clearCartItems}
+                    />
+                </div>
+            )}
         </AppLayout>
     );
 }

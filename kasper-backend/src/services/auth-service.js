@@ -4,7 +4,7 @@ const jwt = require('jsonwebtoken');
 const { User } = require('../models/User.js');
 const { is_valid_pair } = require('../config/academic-data.js');
 const { send_verification_email } = require('./mail-service.js');
-const { apply_admin_role } = require('../config/admin.js');
+const { apply_admin_role, is_admin_email } = require('../config/admin.js');
 const {
     BadRequestError,
     UnauthorizedError,
@@ -95,24 +95,36 @@ const issue_verification_code = async (user) => {
 // ---------- Auth flows ----------
 
 const register_user = async ({ name, email, password, college, department } = {}) => {
-    // NOTE: `role` is intentionally NOT read from the request. Everyone registers as 'student'.
-    if (!name || !email || !password || !college || !department) {
-        throw new BadRequestError('Please provide name, email, password, college and department');
+    // The request cannot assign roles; verified allow-listed emails are promoted separately.
+    if (!name || !email || !password) {
+        throw new BadRequestError('Please provide name, email and password');
     }
     // typeof checks stop NoSQL-injection payloads like {"email": {"$gt": ""}}
-    if ([name, email, password, college, department].some((v) => typeof v !== 'string')) {
-        throw new BadRequestError('name, email, password, college and department must be strings');
+    if ([name, email, password].some((v) => typeof v !== 'string')) {
+        throw new BadRequestError('name, email and password must be strings');
+    }
+    if (
+        (college !== undefined && typeof college !== 'string') ||
+        (department !== undefined && typeof department !== 'string')
+    ) {
+        throw new BadRequestError('college and department must be strings');
     }
     // Validate the PLAIN password here: the schema's minlength only ever sees the 60-char hash
     if (password.length < 8 || password.length > 72) {
         throw new BadRequestError('Password must be between 8 and 72 characters');
     }
+    const normalized_email = email.trim().toLowerCase();
+    const is_admin_registration = is_admin_email(normalized_email);
+    if (!is_admin_registration && (!college || !department)) {
+        throw new BadRequestError('Please provide college and department');
+    }
+    if ((college && !department) || (!college && department)) {
+        throw new BadRequestError('Please provide both college and department');
+    }
     // الفرونت dropdown مش حماية: لازم الزوج كلية/قسم يتأكد منه هنا
-    if (!is_valid_pair(college, department)) {
+    if (college && !is_valid_pair(college, department)) {
         throw new BadRequestError('Invalid college or department');
     }
-
-    const normalized_email = email.trim().toLowerCase();
 
     let user = await User.findOne({ email: normalized_email }).select('+verificationSentAt');
     if (user) {

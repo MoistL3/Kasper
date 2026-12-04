@@ -3,7 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ProfileProvider } from './context/ProfileContext';
 
-import { AdminRoute, ProtectedRoute, PublicRoute } from './components/RouteGuards';
+import { AdminRoute, ProtectedRoute, PublicRoute, StudentRoute } from './components/RouteGuards';
 
 import Login from './pages/Login';
 import Register from './pages/Register';
@@ -30,15 +30,15 @@ export default function App() {
                         <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />
                         <Route path="/verify-email" element={<PublicRoute><VerifyEmail /></PublicRoute>} />
 
-                        <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
+                        <Route path="/" element={<StudentRoute><Home /></StudentRoute>} />
                         <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
-                        <Route path="/review" element={<ProtectedRoute><Review /></ProtectedRoute>} />
-                        <Route path="/schedule" element={<ProtectedRoute><Schedule /></ProtectedRoute>} />
-                        <Route path="/tasks" element={<ProtectedRoute><Tasks /></ProtectedRoute>} />
-                        <Route path="/gpa" element={<ProtectedRoute><GpaCalculator /></ProtectedRoute>} />
-                        <Route path="/math" element={<ProtectedRoute><MathAssistant /></ProtectedRoute>} />
-                        <Route path="/folders" element={<ProtectedRoute><Folders /></ProtectedRoute>} />
-                        <Route path="/folders/:id" element={<ProtectedRoute><FolderDetail /></ProtectedRoute>} />
+                        <Route path="/review" element={<StudentRoute><Review /></StudentRoute>} />
+                        <Route path="/schedule" element={<StudentRoute><Schedule /></StudentRoute>} />
+                        <Route path="/tasks" element={<StudentRoute><Tasks /></StudentRoute>} />
+                        <Route path="/gpa" element={<StudentRoute><GpaCalculator /></StudentRoute>} />
+                        <Route path="/math" element={<StudentRoute><MathAssistant /></StudentRoute>} />
+                        <Route path="/folders" element={<StudentRoute><Folders /></StudentRoute>} />
+                        <Route path="/folders/:id" element={<StudentRoute><FolderDetail /></StudentRoute>} />
                         <Route path="/admin" element={<AdminRoute><Admin /></AdminRoute>} />
 
                         <Route path="*" element={<Navigate to="/" replace />} />

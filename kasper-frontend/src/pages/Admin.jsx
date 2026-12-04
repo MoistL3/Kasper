@@ -430,7 +430,20 @@ export default function Admin() {
                         <>
                             <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-[#0c1017] p-3">
                                 <div className="flex min-w-0 items-center gap-3">
-                                    <Avatar name={detailUser.name} src={detail.profile?.avatarUrl} className="size-11" />
+                                    {detail.profile?.avatarUrl ? (
+                                        <a
+                                            href={detail.profile.avatarUrl}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            aria-label={`Open ${detailUser.name}'s profile photo`}
+                                            title="Open profile photo"
+                                            className="shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-400"
+                                        >
+                                            <Avatar name={detailUser.name} src={detail.profile.avatarUrl} className="size-11" />
+                                        </a>
+                                    ) : (
+                                        <Avatar name={detailUser.name} className="size-11" />
+                                    )}
                                     <div className="min-w-0">
                                         <p className="truncate text-sm font-semibold text-white">{detailUser.name}</p>
                                         <p className="truncate text-xs text-slate-500">{detailUser.email}</p>
@@ -581,7 +594,15 @@ function FolderList({ folders, expandedFolderId, onToggle, filesLoadingFor, file
                                 {filesLoadingFor === folderId && <p className="py-2 text-xs text-slate-500">Loading files…</p>}
                                 {fileResult?.files?.length > 0 && fileResult.files.map((file) => (
                                     <div key={idOf(file) || file.name} className="flex items-center justify-between gap-3 py-2 text-xs">
-                                        <span className="flex min-w-0 items-center gap-2 text-slate-300"><Icon name="file" className="size-3.5 shrink-0 text-slate-500" /><span className="truncate">{file.name}</span></span>
+                                        <a
+                                            href={file.url}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="flex min-w-0 items-center gap-2 text-violet-300 transition hover:text-violet-200 hover:underline"
+                                        >
+                                            <Icon name="file" className="size-3.5 shrink-0 text-slate-500" />
+                                            <span className="truncate">{file.name}</span>
+                                        </a>
                                         <span className="shrink-0 text-slate-600">{bytesOf(file.size)}</span>
                                     </div>
                                 ))}

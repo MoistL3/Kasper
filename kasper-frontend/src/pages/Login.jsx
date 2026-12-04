@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { Alert, AuthLayout, Field, Icon } from '../components/UI';
 
 export default function Login() {
+    const [accountType, setAccountType] = useState('student');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
@@ -23,8 +24,8 @@ export default function Login() {
 
         setSubmitting(true);
         try {
-            await login(email.trim(), password);
-            navigate('/', { replace: true });
+            const loggedUser = await login(email.trim(), password, accountType);
+            navigate(loggedUser.role === 'admin' ? '/admin' : '/', { replace: true });
         } catch (err) {
             // الباسورد صح بس الإيميل لسه مش متأكد: نوديه لصفحة إدخال الكود
             if (err.response?.data?.code === 'EMAIL_NOT_VERIFIED') {
@@ -32,7 +33,7 @@ export default function Login() {
                 return;
             }
             setError(
-                err.response?.data?.message || 'Unable to connect to the server. Please try again.'
+                err.response?.data?.message || err.message || 'Unable to connect to the server. Please try again.'
             );
         } finally {
             setSubmitting(false);
@@ -44,14 +45,45 @@ export default function Login() {
             <section className="auth-card w-full max-w-[430px] rounded-2xl border border-white/[0.08] bg-[#11161f]/90 p-6 shadow-2xl shadow-black/30 backdrop-blur-xl sm:p-9">
                 <div className="mb-8">
                     <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-violet-400">
-                        Welcome back
+                        {accountType === 'admin' ? 'Administrator access' : 'Welcome back'}
                     </p>
                     <h1 className="text-[28px] font-semibold tracking-[-0.04em] text-white">
-                        Sign in to Kasper
+                        {accountType === 'admin' ? 'Admin sign in' : 'Student sign in'}
                     </h1>
                     <p className="mt-2 text-sm text-slate-500">
-                        Enter your details to access your workspace.
+                        {accountType === 'admin'
+                            ? 'Sign in to manage the student workspace.'
+                            : 'Enter your details to access your workspace.'}
                     </p>
+                </div>
+
+                <div
+                    role="group"
+                    aria-label="Account type"
+                    className="mb-6 grid grid-cols-2 rounded-xl border border-white/10 bg-[#111720] p-1"
+                >
+                    {[
+                        ['student', 'Student'],
+                        ['admin', 'Admin'],
+                    ].map(([key, label]) => (
+                        <button
+                            key={key}
+                            type="button"
+                            aria-pressed={accountType === key}
+                            disabled={submitting}
+                            onClick={() => {
+                                setAccountType(key);
+                                setError('');
+                            }}
+                            className={`h-9 rounded-lg text-xs font-semibold transition disabled:opacity-60 ${
+                                accountType === key
+                                    ? 'bg-violet-500 text-white'
+                                    : 'text-slate-400 hover:text-white'
+                            }`}
+                        >
+                            {label}
+                        </button>
+                    ))}
                 </div>
 
                 <form onSubmit={handleSubmit} className="space-y-5">

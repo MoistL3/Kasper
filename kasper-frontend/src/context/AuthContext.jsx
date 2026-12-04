@@ -67,9 +67,16 @@ export function AuthProvider({ children }) {
         };
     }, []);
 
-    const login = async (email, password) => {
+    const login = async (email, password, accountType) => {
         const res = await api.post('/auth/login', { email, password });
         const { user: loggedUser, token } = res.data.data;
+        if ((accountType === 'admin') !== (loggedUser.role === 'admin')) {
+            throw new Error(
+                accountType === 'admin'
+                    ? 'This account does not have admin access.'
+                    : 'This is an admin account. Please use the admin sign-in option.'
+            );
+        }
         storeToken(token);
         setUser(loggedUser);
         return loggedUser;
