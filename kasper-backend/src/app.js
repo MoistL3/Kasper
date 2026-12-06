@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
 const authRoutes = require('./routes/auth-routes');
 const profileRoutes = require('./routes/profile-routes');
 const academicRoutes = require('./routes/academic-routes');
@@ -15,6 +16,20 @@ const adminRoutes = require('./routes/admin-routes');
 
 const app = express();
 
+app.use(
+    helmet({
+        contentSecurityPolicy: {
+            directives: {
+                defaultSrc: ["'self'"],
+                baseUri: ["'self'"],
+                formAction: ["'self'"],
+                frameAncestors: ["'none'"],
+                objectSrc: ["'none'"],
+                upgradeInsecureRequests: [],
+            },
+        },
+    })
+);
 app.use(cors());
 
 // /api/math parses its own (bigger) JSON body after authentication, see routes/math-routes.js.
