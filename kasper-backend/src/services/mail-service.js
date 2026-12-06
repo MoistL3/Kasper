@@ -41,4 +41,30 @@ const send_verification_email = async (to, code, name = '', expires_in_minutes =
     });
 };
 
-module.exports = { send_verification_email };
+const send_password_changed_email = async (to, name = '') => {
+    const greeting = name ? `Hi ${name},` : 'Hi,';
+    const text = [
+        greeting,
+        '',
+        'Your Kasper password was changed successfully.',
+        'If you did not make this change, reset your password immediately or contact support.',
+    ].join('\n');
+
+    const html = `
+<div style="font-family:Arial,Helvetica,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#1e293b">
+  <h2 style="margin:0 0 4px;color:#6d45e8">Kasper</h2>
+  <p>${escape_html(greeting)}</p>
+  <p>Your Kasper password was changed successfully.</p>
+  <p style="color:#64748b;font-size:13px">If you did not make this change, reset your password immediately or contact support.</p>
+</div>`;
+
+    await getTransporter().sendMail({
+        from: getFrom(),
+        to,
+        subject: 'Your Kasper password was changed',
+        text,
+        html,
+    });
+};
+
+module.exports = { send_verification_email, send_password_changed_email };

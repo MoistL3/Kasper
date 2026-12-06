@@ -2,8 +2,18 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { User } = require('../models/User.js');
+const { Profile } = require('../models/Profile.js');
+const { Schedule } = require('../models/Schedule.js');
+const { Task } = require('../models/Task.js');
+const { Review } = require('../models/Review.js');
+const { Folder } = require('../models/Folder.js');
+const { FolderFile } = require('../models/FolderFile.js');
+const { RecentActivity } = require('../models/RecentActivity.js');
+const { MathConversation } = require('../models/MathConversation.js');
+const { MathMessage } = require('../models/MathMessage.js');
 const { is_valid_pair } = require('../config/academic-data.js');
-const { send_verification_email } = require('./mail-service.js');
+const { send_verification_email, send_password_changed_email } = require('./mail-service.js');
+const storage = require('./storage-service.js');
 const { apply_admin_role, is_admin_email } = require('../config/admin.js');
 const {
     BadRequestError,
@@ -263,10 +273,97 @@ const login_user = async ({ email, password } = {}) => {
     return { user: to_public_user(user), token: generate_token(user._id) };
 };
 
+const change_password = async (user_id, { currentPassword, newPassword } = {}) => {
+    if (!currentPassword || !newPassword) {
+        throw new BadRequestError('Please provide your current and new passwords');
+    }
+    if (typeof currentPassword !== 'string' || typeof newPassword !== 'string') {
+        throw new BadRequestError('Passwords must be strings');
+    }
+    if (newPassword.length < 8 || newPassword.length > 72) {
+        throw new BadRequestError('Password must be between 8 and 72 characters');
+    }
+
+    const user = await User.findById(user_id).select('+password');
+    if (!user || !user.isActive) {
+        throw new UnauthorizedError('User no longer exists or is inactive');
+    }
+    if (user.role === 'admin') {
+        throw new ForbiddenError('Student account action only');
+    }
+
+    const valid_password = await bcrypt.compare(currentPassword, user.password);
+    if (!valid_password) {
+        throw new UnauthorizedError('The current password is incorrect');
+    }
+    if (await bcrypt.compare(newPassword, user.password)) {
+        throw new BadRequestError('The new password must be different from the current password');
+    }
+
+    user.password = await bcrypt.hash(newPassword, 12);
+    await user.save({ validateBeforeSave: false });
+
+    if (typeof send_password_changed_email === 'function') {
+        await Promise.resolve(send_password_changed_email(user.email, user.name)).catch((error) =>
+            console.error('Could not send password-changed email:', error)
+        );
+    }
+    return { message: 'Password changed successfully' };
+};
+
+const delete_account = async (user_id, { password } = {}) => {
+    if (!password || typeof password !== 'string') {
+        throw new BadRequestError('Please provide your current password');
+    }
+
+    const user = await User.findById(user_id).select('+password');
+    if (!user || !user.isActive) {
+        throw new UnauthorizedError('User no longer exists or is inactive');
+    }
+    if (user.role === 'admin') {
+        throw new ForbiddenError('Student account action only');
+    }
+    if (!(await bcrypt.compare(password, user.password))) {
+        throw new UnauthorizedError('The current password is incorrect');
+    }
+
+    const [profile, schedule, folderFiles] = await Promise.all([
+        Profile.findOne({ user: user_id }).select('avatar'),
+        Schedule.findOne({ user: user_id }).select('image'),
+        FolderFile.find({ user: user_id }).select('key'),
+    ]);
+    const storageKeys = [
+        profile?.avatar?.key,
+        schedule?.image?.key,
+        ...folderFiles.map((file) => file.key),
+    ].filter(Boolean);
+
+    await Promise.all([
+        Profile.deleteMany({ user: user_id }),
+        Schedule.deleteMany({ user: user_id }),
+        Task.deleteMany({ user: user_id }),
+        Review.deleteMany({ user: user_id }),
+        FolderFile.deleteMany({ user: user_id }),
+        Folder.deleteMany({ user: user_id }),
+        RecentActivity.deleteMany({ user: user_id }),
+        MathMessage.deleteMany({ user: user_id }),
+        MathConversation.deleteMany({ user: user_id }),
+    ]);
+    await User.deleteOne({ _id: user_id });
+
+    const results = await Promise.allSettled(storageKeys.map((key) => storage.delete_object(key)));
+    results.forEach((result) => {
+        if (result.status === 'rejected') console.error('Account storage cleanup failed:', result.reason);
+    });
+    return { message: 'Account deleted successfully' };
+};
+
 module.exports = {
     register_user,
     verify_email,
     resend_verification_code,
     login_user,
     verify_token,
+    change_password,
+    delete_account,
 };

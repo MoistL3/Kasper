@@ -105,8 +105,32 @@ export function AuthProvider({ children }) {
         setUser(null);
     };
 
+    const changePassword = async (currentPassword, newPassword) => {
+        const res = await api.patch('/auth/password', { currentPassword, newPassword });
+        return res.data.data.message;
+    };
+
+    const deleteAccount = async (password) => {
+        const res = await api.delete('/auth/account', { data: { password } });
+        removeStoredToken();
+        setUser(null);
+        return res.data.data.message;
+    };
+
     return (
-        <AuthContext.Provider value={{ user, loading, login, register, verifyEmail, resendCode, logout }}>
+        <AuthContext.Provider
+            value={{
+                user,
+                loading,
+                login,
+                register,
+                verifyEmail,
+                resendCode,
+                logout,
+                changePassword,
+                deleteAccount,
+            }}
+        >
             {children}
         </AuthContext.Provider>
     );

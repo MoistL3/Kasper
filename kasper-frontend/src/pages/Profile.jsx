@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import AppLayout from '../components/AppLayout';
 import Avatar from '../components/Avatar';
 import SelectionCart from '../components/SelectionCart';
@@ -44,7 +45,8 @@ function InfoRow({ label, value }) {
 }
 
 export default function Profile() {
-    const { user } = useAuth();
+    const navigate = useNavigate();
+    const { user, changePassword, deleteAccount, logout } = useAuth();
     const {
         profile,
         error: loadError,
@@ -60,6 +62,15 @@ export default function Profile() {
     const [avatarBusy, setAvatarBusy] = useState(false);
     const [feedback, setFeedback] = useState(null); // { type: 'success' | 'error', message }
     const [cartItems, setCartItems] = useState([]);
+    const [passwordFields, setPasswordFields] = useState({
+        currentPassword: '',
+        newPassword: '',
+        confirmPassword: '',
+    });
+    const [changingPassword, setChangingPassword] = useState(false);
+    const [deletePassword, setDeletePassword] = useState('');
+    const [confirmingDelete, setConfirmingDelete] = useState(false);
+    const [deletingAccount, setDeletingAccount] = useState(false);
 
     if (!profile) {
         return (
@@ -166,6 +177,58 @@ export default function Profile() {
             });
         } finally {
             setSavingBio(false);
+        }
+    }
+
+    async function handleChangePassword(event) {
+        event.preventDefault();
+        setFeedback(null);
+
+        if (!passwordFields.currentPassword) {
+            setFeedback({ type: 'error', message: 'Enter your current password.' });
+            return;
+        }
+        if (passwordFields.newPassword.length < 8 || passwordFields.newPassword.length > 72) {
+            setFeedback({ type: 'error', message: 'Password must be between 8 and 72 characters.' });
+            return;
+        }
+        if (passwordFields.newPassword !== passwordFields.confirmPassword) {
+            setFeedback({ type: 'error', message: 'New passwords do not match.' });
+            return;
+        }
+
+        setChangingPassword(true);
+        try {
+            const message = await changePassword(
+                passwordFields.currentPassword,
+                passwordFields.newPassword
+            );
+            setPasswordFields({ currentPassword: '', newPassword: '', confirmPassword: '' });
+            setFeedback({ type: 'success', message });
+        } catch (err) {
+            setFeedback({
+                type: 'error',
+                message: errorMessage(err, 'Could not change your password. Please try again.'),
+            });
+        } finally {
+            setChangingPassword(false);
+        }
+    }
+
+    async function handleDeleteAccount(event) {
+        event.preventDefault();
+        setFeedback(null);
+        setDeletingAccount(true);
+        try {
+            await deleteAccount(deletePassword);
+            logout();
+            navigate('/login', { replace: true });
+        } catch (err) {
+            setFeedback({
+                type: 'error',
+                message: errorMessage(err, 'Could not delete your account. Please try again.'),
+            });
+            setDeletingAccount(false);
         }
     }
 
@@ -289,6 +352,114 @@ export default function Profile() {
                     </form>
                 </section>
             </div>
+
+            {user?.role !== 'admin' && (
+                <div className="mt-8 grid max-w-4xl items-start gap-6 lg:grid-cols-2">
+                    <section className="rounded-2xl border border-white/[0.08] bg-[#11161f]/90 p-6">
+                        <h2 className="text-sm font-semibold text-white">Change password</h2>
+                        <p className="mt-1 text-xs text-slate-500">
+                            Enter your current password to set a new password.
+                        </p>
+                        <form onSubmit={handleChangePassword} className="mt-5 space-y-4">
+                            <div>
+                                <label htmlFor="current-password" className="mb-2 block text-[13px] font-medium text-slate-300">
+                                    Current password
+                                </label>
+                                <input
+                                    id="current-password"
+                                    type="password"
+                                    autoComplete="current-password"
+                                    value={passwordFields.currentPassword}
+                                    onChange={(event) => setPasswordFields((prev) => ({ ...prev, currentPassword: event.target.value }))}
+                                    className="h-11 w-full rounded-lg border border-white/10 bg-[#111720] px-3.5 text-sm text-white outline-none transition focus:border-violet-500/70 focus:ring-4 focus:ring-violet-500/10"
+                                />
+                            </div>
+                            <div>
+                                <label htmlFor="new-password" className="mb-2 block text-[13px] font-medium text-slate-300">
+                                    New password
+                                </label>
+                                <input
+                                    id="new-password"
+                                    type="password"
+                                    autoComplete="new-password"
+                                    value={passwordFields.newPassword}
+                                    onChange={(event) => setPasswordFields((prev) => ({ ...prev, newPassword: event.target.value }))}
+                                    className="h-11 w-full rounded-lg border border-white/10 bg-[#111720] px-3.5 text-sm text-white outline-none transition focus:border-violet-500/70 focus:ring-4 focus:ring-violet-500/10"
+                                />
+                            </div>
+                            <div>
+                                <label htmlFor="confirm-password" className="mb-2 block text-[13px] font-medium text-slate-300">
+                                    Confirm new password
+                                </label>
+                                <input
+                                    id="confirm-password"
+                                    type="password"
+                                    autoComplete="new-password"
+                                    value={passwordFields.confirmPassword}
+                                    onChange={(event) => setPasswordFields((prev) => ({ ...prev, confirmPassword: event.target.value }))}
+                                    className="h-11 w-full rounded-lg border border-white/10 bg-[#111720] px-3.5 text-sm text-white outline-none transition focus:border-violet-500/70 focus:ring-4 focus:ring-violet-500/10"
+                                />
+                            </div>
+                            <button
+                                type="submit"
+                                disabled={changingPassword}
+                                className="h-10 w-full rounded-lg bg-violet-500 text-xs font-semibold text-white transition hover:bg-violet-400 disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                                {changingPassword ? 'Changing...' : 'Change password'}
+                            </button>
+                        </form>
+                    </section>
+
+                    <section className="rounded-2xl border border-red-500/20 bg-red-500/[0.04] p-6">
+                        <h2 className="text-sm font-semibold text-red-300">Delete account</h2>
+                        <p className="mt-1 text-xs text-slate-500">
+                            This permanently removes your profile, tasks, folders, files, schedule and AI chats.
+                        </p>
+
+                        {!confirmingDelete ? (
+                            <button
+                                type="button"
+                                onClick={() => setConfirmingDelete(true)}
+                                className="mt-5 h-10 w-full rounded-lg border border-red-500/30 text-xs font-semibold text-red-300 transition hover:bg-red-500/[0.08]"
+                            >
+                                Delete my account
+                            </button>
+                        ) : (
+                            <form onSubmit={handleDeleteAccount} className="mt-5 space-y-3">
+                                <label htmlFor="delete-password" className="block text-[13px] font-medium text-slate-300">
+                                    Confirm with your password
+                                </label>
+                                <input
+                                    id="delete-password"
+                                    type="password"
+                                    autoComplete="current-password"
+                                    value={deletePassword}
+                                    onChange={(event) => setDeletePassword(event.target.value)}
+                                    className="h-11 w-full rounded-lg border border-red-500/20 bg-[#111720] px-3.5 text-sm text-white outline-none transition focus:border-red-400/50 focus:ring-4 focus:ring-red-500/10"
+                                />
+                                <button
+                                    type="submit"
+                                    disabled={deletingAccount || !deletePassword}
+                                    className="h-10 w-full rounded-lg bg-red-500 text-xs font-semibold text-white transition hover:bg-red-400 disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                    {deletingAccount ? 'Deleting...' : 'Permanently delete account'}
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={deletingAccount}
+                                    onClick={() => {
+                                        setConfirmingDelete(false);
+                                        setDeletePassword('');
+                                    }}
+                                    className="h-10 w-full rounded-lg border border-white/[0.09] text-xs font-medium text-slate-400 transition hover:text-white"
+                                >
+                                    Cancel
+                                </button>
+                            </form>
+                        )}
+                    </section>
+                </div>
+            )}
 
             {user?.role !== 'admin' && (
                 <div className="mt-8 grid max-w-4xl items-start gap-6 lg:grid-cols-[1fr_320px]">

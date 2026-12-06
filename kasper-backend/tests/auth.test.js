@@ -1,13 +1,17 @@
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
+const bcrypt = require('bcryptjs');
 
 // الإيميل مبيتبعتش فعليًا في التيستات؛ بنلقط الكود من استدعاء الدالة
 jest.mock('../src/services/mail-service');
 
 const app = require('../src/app');
 const { User } = require('../src/models/User');
-const { send_verification_email } = require('../src/services/mail-service');
+const {
+    send_verification_email,
+    send_password_changed_email,
+} = require('../src/services/mail-service');
 
 const creds = {
     name: 'Test User',
@@ -455,6 +459,71 @@ describe('POST /api/auth/login', () => {
             .send({ email: creds.email, password: creds.password });
 
         expect(res.status).toBe(401);
+    });
+});
+
+describe('Student account security', () => {
+    it('changes a password only after verifying the current password', async () => {
+        const verified = await register_and_verify();
+        const token = verified.body.data.token;
+
+        const wrong = await request(app)
+            .patch('/api/auth/password')
+            .set('Authorization', `Bearer ${token}`)
+            .send({ currentPassword: 'WrongPassword!123', newPassword: 'NewPassw0rd!456' });
+        expect(wrong.status).toBe(401);
+
+        const changed = await request(app)
+            .patch('/api/auth/password')
+            .set('Authorization', `Bearer ${token}`)
+            .send({ currentPassword: creds.password, newPassword: 'NewPassw0rd!456' });
+        expect(changed.status).toBe(200);
+        expect(changed.body.data.message).toMatch(/password changed/i);
+
+        const user = await User.findOne({ email: creds.email }).select('+password');
+        expect(await bcrypt.compare('NewPassw0rd!456', user.password)).toBe(true);
+        expect(send_password_changed_email).toHaveBeenCalledWith(creds.email, creds.name);
+    });
+
+    it('rejects mismatched or weak replacement passwords', async () => {
+        const verified = await register_and_verify();
+        const token = verified.body.data.token;
+
+        const weak = await request(app)
+            .patch('/api/auth/password')
+            .set('Authorization', `Bearer ${token}`)
+            .send({ currentPassword: creds.password, newPassword: 'short' });
+        expect(weak.status).toBe(400);
+
+        const same = await request(app)
+            .patch('/api/auth/password')
+            .set('Authorization', `Bearer ${token}`)
+            .send({ currentPassword: creds.password, newPassword: creds.password });
+        expect(same.status).toBe(400);
+    });
+
+    it('deletes a student account only after password confirmation', async () => {
+        const verified = await register_and_verify();
+        const token = verified.body.data.token;
+
+        const wrong = await request(app)
+            .delete('/api/auth/account')
+            .set('Authorization', `Bearer ${token}`)
+            .send({ password: 'WrongPassword!123' });
+        expect(wrong.status).toBe(401);
+        expect(await User.findOne({ email: creds.email })).not.toBeNull();
+
+        const deleted = await request(app)
+            .delete('/api/auth/account')
+            .set('Authorization', `Bearer ${token}`)
+            .send({ password: creds.password });
+        expect(deleted.status).toBe(200);
+        expect(await User.findOne({ email: creds.email })).toBeNull();
+
+        const oldToken = await request(app)
+            .get('/api/auth/me')
+            .set('Authorization', `Bearer ${token}`);
+        expect(oldToken.status).toBe(401);
     });
 });
 
