@@ -25,6 +25,8 @@ const upload_image = async (folder, user_id, { buffer, mimetype }) => {
 
 const upload_avatar = (user_id, file) => upload_image('avatars', user_id, file);
 const upload_schedule_image = (user_id, file) => upload_image('schedules', user_id, file);
+const upload_math_image = (user_id, conversation_id, file) =>
+    upload_image(`math/${conversation_id}`, user_id, file);
 
 // Study files: key = folders/<userId>/<folderId>/<uuid>.<ext>
 const upload_folder_file = async (user_id, folder_id, { buffer, mimetype, ext }) => {
@@ -72,6 +74,7 @@ const get_file_url = (key, filename, mimetype, ttl_seconds = 3600) =>
 module.exports = {
     upload_avatar,
     upload_schedule_image,
+    upload_math_image,
     upload_folder_file,
     delete_object,
     get_signed_url,

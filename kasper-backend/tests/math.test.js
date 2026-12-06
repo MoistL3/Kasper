@@ -5,8 +5,11 @@ process.env.MATH_RATE_LIMIT_PER_MIN = '3';
 
 const request = require('supertest');
 
+jest.mock('../src/services/storage-service.js');
+
 const app = require('../src/app');
 const { createUser } = require('./helper');
+const storage = require('../src/services/storage-service');
 
 // ---------- fake LLM provider (no network, no quota) ----------
 const realFetch = global.fetch;
@@ -79,6 +82,14 @@ describe('Math assistant API', () => {
         ENV_KEYS.forEach((key) => delete process.env[key]);
         configure();
         fetchMock.mockReset();
+        storage.upload_math_image.mockImplementation(
+            async (userId, conversationId, { mimetype }) =>
+                `math/${conversationId}/${userId}.${mimetype.split('/')[1]}`
+        );
+        storage.get_signed_url.mockImplementation(
+            async (key) => `https://storage.test/${key}`
+        );
+        storage.delete_object.mockResolvedValue(undefined);
         errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
     });
 

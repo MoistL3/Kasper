@@ -4,6 +4,7 @@ const { get_llm_providers, get_vision_provider, REQUEST_TIMEOUT_MS } = require('
 const { detect_image_type } = require('../utils/image-type.js');
 const { MathMessage } = require('../models/MathMessage.js');
 const math_conversation_service = require('./math-conversation-service.js');
+const storage = require('./storage-service.js');
 
 // Small on purpose: free plans have tight tokens-per-minute limits (history is re-sent on every request).
 // Raise these when you move to a paid plan.
@@ -17,6 +18,26 @@ const DEFAULT_IMAGE_PROMPT = 'Solve the problem shown in the image.';
 const ROLES = ['user', 'assistant'];
 // Linear regex (no nested quantifiers), so a huge string cannot make it hang
 const DATA_URL_RE = /^data:image\/(?:jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/;
+
+const image_hashes = (data_urls) =>
+    data_urls.map((url) => {
+        const match = DATA_URL_RE.exec(url);
+        if (!match) return null;
+        return crypto.createHash('sha256').update(Buffer.from(match[1], 'base64')).digest('hex');
+    });
+
+const store_math_images = async (user_id, conversation_id, data_urls) => {
+    const keys = [];
+    for (const url of data_urls) {
+        const match = DATA_URL_RE.exec(url);
+        if (!match) throw new BadRequestError('Invalid image data');
+        const buffer = Buffer.from(match[1], 'base64');
+        const mimetype = detect_image_type(buffer);
+        if (!mimetype) throw new BadRequestError('Only JPEG, PNG or WebP images are allowed');
+        keys.push(await storage.upload_math_image(user_id, conversation_id, { buffer, mimetype }));
+    }
+    return keys;
+};
 
 const SYSTEM_PROMPT = `You are Kasper Math Assistant, a patient math tutor for university students.
 
@@ -214,22 +235,39 @@ const ask_math_assistant = async (user_id, { messages, conversationId, clientMes
         user: user_id,
         clientMessageId: resolved_client_message_id,
         role: 'user',
-    });
+    }).select('+imageHashes');
 
+    const incoming_image_hashes = image_hashes(images);
     if (!prior_user_message) {
-        await MathMessage.create({
-            conversation: conversation._id,
-            user: user_id,
-            clientMessageId: resolved_client_message_id,
-            role: 'user',
-            content,
-            images,
-        });
-    } else if (
-        prior_user_message.content !== content ||
-        JSON.stringify(prior_user_message.images) !== JSON.stringify(images)
-    ) {
-        throw new BadRequestError('Client message id was already used');
+        const stored_images = images.length
+            ? await store_math_images(user_id, String(conversation._id), images)
+            : [];
+        try {
+            await MathMessage.create({
+                conversation: conversation._id,
+                user: user_id,
+                clientMessageId: resolved_client_message_id,
+                role: 'user',
+                content,
+                images: stored_images,
+                imageHashes: incoming_image_hashes,
+            });
+        } catch (error) {
+            await Promise.allSettled(
+                stored_images.map((key) => storage.delete_object(key))
+            );
+            throw error;
+        }
+    } else {
+        const previous_hashes = prior_user_message.imageHashes?.length
+            ? prior_user_message.imageHashes
+            : image_hashes(prior_user_message.images);
+        if (
+            prior_user_message.content !== content ||
+            JSON.stringify(previous_hashes) !== JSON.stringify(incoming_image_hashes)
+        ) {
+            throw new BadRequestError('Client message id was already used');
+        }
     }
 
     const prior_answer = await MathMessage.findOne({

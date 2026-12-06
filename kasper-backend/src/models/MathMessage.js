@@ -29,6 +29,11 @@ const mathMessageSchema = new mongoose.Schema(
             type: [String],
             default: [],
         },
+        imageHashes: {
+            type: [String],
+            default: [],
+            select: false,
+        },
         truncated: {
             type: Boolean,
             default: false,

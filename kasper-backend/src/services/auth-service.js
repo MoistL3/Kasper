@@ -327,15 +327,19 @@ const delete_account = async (user_id, { password } = {}) => {
         throw new UnauthorizedError('The current password is incorrect');
     }
 
-    const [profile, schedule, folderFiles] = await Promise.all([
+    const [profile, schedule, folderFiles, mathMessages] = await Promise.all([
         Profile.findOne({ user: user_id }).select('avatar'),
         Schedule.findOne({ user: user_id }).select('image'),
         FolderFile.find({ user: user_id }).select('key'),
+        MathMessage.find({ user: user_id }).select('images'),
     ]);
     const storageKeys = [
         profile?.avatar?.key,
         schedule?.image?.key,
         ...folderFiles.map((file) => file.key),
+        ...mathMessages.flatMap((message) =>
+            (message.images ?? []).filter((image) => !String(image).startsWith('data:image/'))
+        ),
     ].filter(Boolean);
 
     await Promise.all([
