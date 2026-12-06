@@ -2,7 +2,7 @@ const { TooManyRequestsError } = require('../utils/errors.js');
 
 // In-memory sliding window keyed by user id (use after `protect`).
 // Resets on restart and is per-process: fine for one server. With several instances, move it to Redis.
-const create_rate_limiter = ({ windowMs, max, message }) => {
+const create_rate_limiter = ({ windowMs, max, message, keyGenerator }) => {
     const hits = new Map(); // key -> timestamps of recent requests
 
     // Drop idle users so the Map does not grow forever
@@ -17,7 +17,9 @@ const create_rate_limiter = ({ windowMs, max, message }) => {
     sweep.unref(); // must not keep the process (or Jest) alive
 
     return (req, res, next) => {
-        const key = String(req.user?._id ?? req.ip);
+        const key = keyGenerator
+            ? String(keyGenerator(req))
+            : String(req.user?._id ?? req.ip);
         const now = Date.now();
         const recent = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
 

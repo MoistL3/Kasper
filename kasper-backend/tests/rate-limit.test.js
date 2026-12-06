@@ -57,6 +57,33 @@ describe('create_rate_limiter', () => {
         expect(other.next).toHaveBeenCalledTimes(1);
     });
 
+    it('supports a custom key for protecting unauthenticated auth endpoints', () => {
+        const limiter = create_rate_limiter({
+            windowMs: 60_000,
+            max: 1,
+            message: 'Too many auth attempts.',
+            keyGenerator: (req) => `${req.ip}:${req.body.email}`,
+        });
+
+        limiter({ ip: '1.2.3.4', body: { email: 'one@example.com' } }, { set: jest.fn() }, jest.fn());
+
+        expect(() =>
+            limiter(
+                { ip: '1.2.3.4', body: { email: 'one@example.com' } },
+                { set: jest.fn() },
+                jest.fn()
+            )
+        ).toThrow(TooManyRequestsError);
+
+        expect(() =>
+            limiter(
+                { ip: '1.2.3.4', body: { email: 'two@example.com' } },
+                { set: jest.fn() },
+                jest.fn()
+            )
+        ).not.toThrow();
+    });
+
     it('falls back to the IP address when there is no signed-in user', () => {
         const limiter = create_rate_limiter({ windowMs: 60_000, max: 1, message: 'Slow down.' });
         makeRequest(limiter, { ip: '1.2.3.4' }).call();
