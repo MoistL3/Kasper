@@ -1,14 +1,14 @@
-name: Backend Tests
+name: CI
 
 on:
   push:
     paths:
       - 'kasper-backend/**'
-      - '.github/workflows/backend-tests.yml'
+      - '.github/workflows/CI.yml'
   pull_request:
     paths:
       - 'kasper-backend/**'
-      - '.github/workflows/backend-tests.yml'
+      - '.github/workflows/CI.yml'
 
 jobs:
   test:

@@ -19,6 +19,7 @@ const adminRoutes = require('./routes/admin-routes');
 const app = express();
 
 app.use(request_logger);
+app.set('trust proxy', 1);
 app.use(
     helmet({
         contentSecurityPolicy: {
@@ -33,7 +34,28 @@ app.use(
         },
     })
 );
-app.use(cors());
+
+const allowedOrigins = [
+    process.env.CORS_ORIGIN,
+    process.env.FRONTEND_URL,
+]
+    .filter(Boolean)
+    .flatMap((value) => value.split(','))
+    .map((value) => value.trim())
+    .filter(Boolean);
+
+app.use(cors({
+    origin(origin, callback) {
+        if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
+            callback(null, true);
+            return;
+        }
+        callback(null, false);
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-ID'],
+}));
 
 // /api/math parses its own (bigger) JSON body after authentication, see routes/math-routes.js.
 // Every other route keeps the small default limit.
