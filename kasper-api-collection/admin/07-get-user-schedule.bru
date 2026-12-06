@@ -1,0 +1,19 @@
+meta {
+  name: 07 Get User Schedule
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/admin/users/{{userId}}/schedule
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+assert {
+  res.status: eq 200
+}

@@ -1,0 +1,20 @@
+meta {
+  name: 04 Get Conversation
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/math/conversations/{{conversationId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq success
+}

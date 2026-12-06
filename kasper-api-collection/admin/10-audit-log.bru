@@ -1,0 +1,20 @@
+meta {
+  name: 10 Audit Log
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/api/admin/audit-log
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq success
+}

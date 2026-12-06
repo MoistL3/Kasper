@@ -1,0 +1,33 @@
+meta {
+  name: 12 Verify Email
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/auth/verify-email
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "{{email}}",
+    "code": "{{verificationCode}}"
+  }
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setVar("token", res.body.data.token);
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq success
+}
+
+docs {
+  Set verificationCode to the 6-digit code received by email or Mailpit.
+}

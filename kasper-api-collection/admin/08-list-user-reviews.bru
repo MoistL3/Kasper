@@ -1,0 +1,19 @@
+meta {
+  name: 08 List User Reviews
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/api/admin/users/{{userId}}/reviews
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+assert {
+  res.status: eq 200
+}

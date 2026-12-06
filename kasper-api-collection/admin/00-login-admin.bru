@@ -1,0 +1,26 @@
+meta {
+  name: 00 Login Admin
+  type: http
+  seq: 0
+}
+
+post {
+  url: {{baseUrl}}/api/auth/login
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "{{adminEmail}}",
+    "password": "{{adminPassword}}"
+  }
+}
+
+script:post-response {
+  if (res.status === 200) bru.setVar("adminToken", res.body.data.token);
+}
+
+assert {
+  res.status: eq 200
+}

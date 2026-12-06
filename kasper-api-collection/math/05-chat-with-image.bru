@@ -1,0 +1,37 @@
+meta {
+  name: 05 Chat With Image
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/math/chat
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+script:pre-request {
+  bru.setVar("clientMessageId", `bruno_image_${Date.now()}`);
+}
+
+body:json {
+  {
+    "conversationId": "{{conversationId}}",
+    "clientMessageId": "{{clientMessageId}}",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Solve the problem in this image",
+        "images": ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="]
+      }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 200
+}

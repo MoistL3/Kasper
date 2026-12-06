@@ -1,0 +1,25 @@
+meta {
+  name: 04 List User Folders
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/admin/users/{{userId}}/folders
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+script:post-response {
+  if (res.status === 200 && res.body.data.folders.length > 0) {
+    bru.setVar("folderId", res.body.data.folders[0].id);
+  }
+}
+
+assert {
+  res.status: eq 200
+}

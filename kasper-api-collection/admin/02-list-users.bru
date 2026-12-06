@@ -1,0 +1,26 @@
+meta {
+  name: 02 List Users
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/admin/users?search=&page=1&limit=20
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+script:post-response {
+  if (res.status === 200 && res.body.data.users.length > 0) {
+    bru.setVar("userId", res.body.data.users[0].id);
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq success
+}

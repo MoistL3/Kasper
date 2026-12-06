@@ -1,0 +1,19 @@
+meta {
+  name: 06 List User Tasks
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/admin/users/{{userId}}/tasks
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+assert {
+  res.status: eq 200
+}

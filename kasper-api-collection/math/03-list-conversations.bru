@@ -1,0 +1,26 @@
+meta {
+  name: 03 List Conversations
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/math/conversations?page=1&limit=20
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+script:post-response {
+  if (res.status === 200 && res.body.data.conversations.length > 0) {
+    bru.setVar("conversationId", res.body.data.conversations[0].id);
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq success
+}

@@ -1,0 +1,21 @@
+meta {
+  name: 13 Resend Verification Code
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/auth/resend-code
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "{{email}}"
+  }
+}
+
+assert {
+  res.status: eq 200
+}

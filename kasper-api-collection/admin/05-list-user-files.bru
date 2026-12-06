@@ -1,0 +1,19 @@
+meta {
+  name: 05 List User Files
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/admin/users/{{userId}}/folders/{{folderId}}/files
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+assert {
+  res.status: eq 200
+}
