@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { write_log } = require('../middlewares/request-logger.js');
 
 const connectDB = async () => {
     const uri = process.env.MONGO_URI;
@@ -13,7 +14,7 @@ const connectDB = async () => {
     }
 
     await mongoose.connect(uri);
-    console.log(`MongoDB connected: ${mongoose.connection.host}`);
+    write_log('info', 'database_connected', { host: mongoose.connection.host });
 };
 
 module.exports = { connectDB };

@@ -9,6 +9,7 @@ require('dotenv').config({
 const app = require('./app');
 const { connectDB } = require('./config/db');
 const { sync_admin_roles } = require('./services/admin-service');
+const { write_log } = require('./middlewares/request-logger');
 
 const PORT = Number(process.env.PORT) || 3000;
 
@@ -18,10 +19,13 @@ const startServer = async () => {
         await sync_admin_roles();
 
         app.listen(PORT, () => {
-            console.log(`Server running on port ${PORT}`);
+            write_log('info', 'server_started', { port: PORT });
         });
     } catch (error) {
-        console.error('Failed to start the server:', error);
+        write_log('error', 'server_start_failed', {
+            errorName: error.name,
+            errorMessage: error.message,
+        });
         process.exit(1);
     }
 };

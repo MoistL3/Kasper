@@ -133,8 +133,10 @@ const get_user_detail = async (user_id) => {
     };
 };
 
-const list_user_folders = async (user_id) =>
-    folder_service.list_folders((await find_user(user_id))._id);
+const list_user_folders = async (user_id) => {
+    const result = await folder_service.list_folders((await find_user(user_id))._id);
+    return result.folders;
+};
 
 const list_user_files = async (user_id, folder_id) =>
     folder_service.list_files((await find_user(user_id))._id, folder_id);

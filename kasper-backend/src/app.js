@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const mongoose = require('mongoose');
+const { request_logger } = require('./middlewares/request-logger');
 const authRoutes = require('./routes/auth-routes');
 const profileRoutes = require('./routes/profile-routes');
 const academicRoutes = require('./routes/academic-routes');
@@ -17,6 +18,7 @@ const adminRoutes = require('./routes/admin-routes');
 
 const app = express();
 
+app.use(request_logger);
 app.use(
     helmet({
         contentSecurityPolicy: {

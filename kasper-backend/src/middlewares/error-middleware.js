@@ -1,4 +1,5 @@
 const { AppError } = require('../utils/errors.js');
+const { write_log } = require('./request-logger.js');
 
 
 // eslint-disable-next-line no-unused-vars
@@ -45,7 +46,14 @@ const error_handler = (err, req, res, next) => {
 }
 
     if (statusCode === 500) {
-        console.error(err); // log the real error, never leak it to the client
+        write_log('error', 'request_error', {
+            requestId: req.requestId,
+            method: req.method,
+            path: req.originalUrl?.split('?')[0].slice(0, 500),
+            statusCode,
+            errorName: err.name,
+            errorMessage: err.message,
+        });
     }
 
     res.status(statusCode).json({
