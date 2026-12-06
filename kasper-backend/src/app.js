@@ -1,6 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
+const mongoose = require('mongoose');
 const authRoutes = require('./routes/auth-routes');
 const profileRoutes = require('./routes/profile-routes');
 const academicRoutes = require('./routes/academic-routes');
@@ -39,8 +40,24 @@ app.use((req, res, next) =>
     req.path.startsWith('/api/math') ? next() : default_json_parser(req, res, next)
 );
 
-app.get('/api/health', (req, res) => {
-    res.status(200).json({ status: 'success', message: 'Kasper API is running' });
+app.get('/api/health', async (req, res) => {
+    try {
+        if (mongoose.connection.readyState !== 1) {
+            throw new Error('MongoDB is not connected');
+        }
+        await mongoose.connection.db.admin().ping();
+        res.status(200).json({
+            status: 'success',
+            message: 'Kasper API is running',
+            database: 'connected',
+        });
+    } catch (error) {
+        res.status(503).json({
+            status: 'error',
+            message: 'Database unavailable',
+            database: 'disconnected',
+        });
+    }
 });
 
 // Routes

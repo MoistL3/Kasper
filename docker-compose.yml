@@ -10,6 +10,16 @@ services:
       MONGO_INITDB_ROOT_PASSWORD: kasper_dev_password
     volumes:
       - mongo_data:/data/db
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "mongosh --quiet --username \"$${MONGO_INITDB_ROOT_USERNAME}\" --password \"$${MONGO_INITDB_ROOT_PASSWORD}\" --authenticationDatabase admin --eval 'db.adminCommand({ ping: 1 }).ok' | grep -q 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
   localstack:
     image: localstack/localstack:4.14 # آخر نسخة من غير auth. لو عاوز latest: فك التعليق اللي تحت
