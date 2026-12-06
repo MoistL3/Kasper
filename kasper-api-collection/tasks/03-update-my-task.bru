@@ -5,7 +5,7 @@ meta {
 }
 
 patch {
-  url: {{baseUrl}}/api/tasks/:id
+  url: {{baseUrl}}/api/tasks/{{taskId}}
   body: json
   auth: bearer
 }
@@ -16,7 +16,7 @@ auth:bearer {
 
 body:json {
   {
-    "title": "Updated Task Title"
+    "completed": true
   }
 }
 

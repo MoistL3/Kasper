@@ -17,10 +17,13 @@ auth:bearer {
 body:json {
   {
     "rating": 5,
-    "comment": "Great experience"
+    "category": "general",
+    "title": "Great experience",
+    "message": "The application is easy to use.",
+    "page": "/profile"
   }
 }
 
 assert {
-  res.status: eq 200
+  res.status: eq 201
 }

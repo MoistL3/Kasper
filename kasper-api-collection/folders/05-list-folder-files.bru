@@ -5,13 +5,19 @@ meta {
 }
 
 get {
-  url: {{baseUrl}}/api/folders/:id/files
+  url: {{baseUrl}}/api/folders/{{folderId}}/files?page=1&limit=20
   body: none
   auth: bearer
 }
 
 auth:bearer {
   token: {{token}}
+}
+
+script:post-response {
+  if (res.status === 200 && res.body.data.files.length > 0) {
+    bru.setVar("fileId", res.body.data.files[0].id);
+  }
 }
 
 assert {

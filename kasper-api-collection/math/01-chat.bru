@@ -14,8 +14,14 @@ auth:bearer {
   token: {{token}}
 }
 
+script:pre-request {
+  bru.setVar("clientMessageId", `bruno_${Date.now()}`);
+}
+
 body:json {
   {
+    "conversationId": "{{conversationId}}",
+    "clientMessageId": "{{clientMessageId}}",
     "messages": [
       {
         "role": "user",

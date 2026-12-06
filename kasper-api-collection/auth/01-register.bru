@@ -14,21 +14,19 @@ body:json {
   {
     "name": "Kasper Tester",
     "email": "{{email}}",
-    "password": "{{password}}"
+    "password": "{{password}}",
+    "college": "Computers & AI",
+    "department": "Computer Science"
   }
 }
 
 script:pre-request {
-  // Fresh email every run so you never hit 409 by accident.
-  // Runtime vars are shared by the requests that follow (run the folder top to bottom).
   bru.setVar("email", `tester_${Date.now()}@kasper.dev`);
   bru.setVar("password", "Passw0rd!123");
 }
 
 script:post-response {
-  if (res.status === 201) {
-    bru.setVar("token", res.body.data.token);
-  }
+  if (res.status === 201) bru.setVar("verificationRequired", true);
 }
 
 assert {
@@ -37,15 +35,9 @@ assert {
 }
 
 tests {
-  test("returns user without password", function () {
-    const user = res.body.data.user;
-    expect(user.email).to.equal(bru.getVar("email"));
-    expect(user.role).to.equal("member");
-    expect(user).to.not.have.property("password");
-  });
-
-  test("returns a JWT", function () {
-    expect(res.body.data.token).to.be.a("string");
-    expect(res.body.data.token.split(".")).to.have.lengthOf(3);
+  test("requires email verification", function () {
+    expect(res.body.data.email).to.equal(bru.getVar("email"));
+    expect(res.body.data.requiresVerification).to.equal(true);
+    expect(res.body.data).to.not.have.property("token");
   });
 }

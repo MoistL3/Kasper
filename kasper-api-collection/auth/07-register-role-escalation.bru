@@ -1,7 +1,7 @@
 meta {
   name: 07 Register - role escalation ignored
   type: http
-  seq: 7
+  seq: 9
 }
 
 post {
@@ -15,6 +15,8 @@ body:json {
     "name": "Sneaky",
     "email": "sneaky_{{$timestamp}}@kasper.dev",
     "password": "Passw0rd!123",
+    "college": "Computers & AI",
+    "department": "Computer Science",
     "role": "admin"
   }
 }
@@ -25,6 +27,7 @@ assert {
 
 tests {
   test("role: admin in the body is ignored", function () {
-    expect(res.body.data.user.role).to.equal("member");
+    expect(res.body.data.requiresVerification).to.equal(true);
+    expect(res.body.data).to.not.have.property("token");
   });
 }

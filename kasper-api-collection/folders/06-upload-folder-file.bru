@@ -5,7 +5,7 @@ meta {
 }
 
 post {
-  url: {{baseUrl}}/api/folders/:id/files
+  url: {{baseUrl}}/api/folders/{{folderId}}/files
   body: multipart-form
   auth: bearer
 }
@@ -16,6 +16,10 @@ auth:bearer {
 
 body:multipart-form {
   file: @file()
+}
+
+script:post-response {
+  if (res.status === 201) bru.setVar("fileId", res.body.data.file.id);
 }
 
 assert {

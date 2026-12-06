@@ -1,7 +1,7 @@
 meta {
   name: 06 Register - invalid email (400)
   type: http
-  seq: 6
+  seq: 8
 }
 
 post {
@@ -14,7 +14,9 @@ body:json {
   {
     "name": "Bad Email",
     "email": "not-an-email",
-    "password": "Passw0rd!123"
+    "password": "Passw0rd!123",
+    "college": "Computers & AI",
+    "department": "Computer Science"
   }
 }
 
