@@ -8,6 +8,13 @@ const { BadRequestError, NotFoundError, ConflictError } = require('../utils/erro
 const MAX_NAME_LENGTH = 60;
 const MAX_FOLDERS_PER_USER = 50;
 const MAX_FILES_PER_FOLDER = 100;
+const DEFAULT_PAGE_SIZE = 20;
+const MAX_PAGE_SIZE = 50;
+
+const to_int = (value, fallback, min, max) => {
+    const n = Number.parseInt(value, 10);
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+};
 
 const assert_valid_id = (id, what) => {
     if (!mongoose.isValidObjectId(id)) {
@@ -73,16 +80,29 @@ const find_folder = async (user_id, folder_id) => {
 
 // ---------- Folders ----------
 
-const list_folders = async (user_id) => {
-    const [folders, counts] = await Promise.all([
-        Folder.find({ user: user_id }).sort({ name: 1 }).collation({ locale: 'en', strength: 2 }),
+const list_folders = async (user_id, { page, limit } = {}) => {
+    const current_page = to_int(page, 1, 1, 1_000_000);
+    const page_size = to_int(limit, DEFAULT_PAGE_SIZE, 1, MAX_PAGE_SIZE);
+    const filter = { user: user_id };
+    const [folders, counts, total] = await Promise.all([
+        Folder.find(filter)
+            .sort({ name: 1, _id: 1 })
+            .collation({ locale: 'en', strength: 2 })
+            .skip((current_page - 1) * page_size)
+            .limit(page_size),
         FolderFile.aggregate([
-            { $match: { user: user_id } },
+            { $match: filter },
             { $group: { _id: '$folder', count: { $sum: 1 } } },
         ]),
+        Folder.countDocuments(filter),
     ]);
     const count_by_folder = new Map(counts.map((c) => [String(c._id), c.count]));
-    return folders.map((f) => to_public_folder(f, count_by_folder.get(String(f._id)) ?? 0));
+    return {
+        folders: folders.map((f) => to_public_folder(f, count_by_folder.get(String(f._id)) ?? 0)),
+        total,
+        page: current_page,
+        pages: Math.max(1, Math.ceil(total / page_size)),
+    };
 };
 
 const create_folder = async (user_id, { name } = {}) => {
@@ -136,12 +156,24 @@ const delete_folder = async (user_id, folder_id) => {
 
 // ---------- Files ----------
 
-const list_files = async (user_id, folder_id) => {
+const list_files = async (user_id, folder_id, { page, limit } = {}) => {
     const folder = await find_folder(user_id, folder_id);
-    const files = await FolderFile.find({ folder: folder._id }).sort({ createdAt: -1 });
+    const current_page = to_int(page, 1, 1, 1_000_000);
+    const page_size = to_int(limit, DEFAULT_PAGE_SIZE, 1, MAX_PAGE_SIZE);
+    const filter = { folder: folder._id, user: user_id };
+    const [files, total] = await Promise.all([
+        FolderFile.find(filter)
+            .sort({ createdAt: -1, _id: -1 })
+            .skip((current_page - 1) * page_size)
+            .limit(page_size),
+        FolderFile.countDocuments(filter),
+    ]);
     return {
-        folder: to_public_folder(folder, files.length),
+        folder: to_public_folder(folder, total),
         files: await Promise.all(files.map(to_public_file)),
+        total,
+        page: current_page,
+        pages: Math.max(1, Math.ceil(total / page_size)),
     };
 };
 

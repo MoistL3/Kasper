@@ -2,8 +2,8 @@ const folder_service = require('../services/folder-service.js');
 
 const list_my_folders = async (req, res, next) => {
     try {
-        const folders = await folder_service.list_folders(req.user._id);
-        res.status(200).json({ status: 'success', data: { folders } });
+        const result = await folder_service.list_folders(req.user._id, req.query);
+        res.status(200).json({ status: 'success', data: result });
     } catch (error) {
         next(error);
     }
@@ -38,7 +38,7 @@ const delete_my_folder = async (req, res, next) => {
 
 const list_folder_files = async (req, res, next) => {
     try {
-        const data = await folder_service.list_files(req.user._id, req.params.id);
+        const data = await folder_service.list_files(req.user._id, req.params.id, req.query);
         res.status(200).json({ status: 'success', data });
     } catch (error) {
         next(error);

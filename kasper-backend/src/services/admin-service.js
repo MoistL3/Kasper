@@ -139,7 +139,10 @@ const list_user_folders = async (user_id) =>
 const list_user_files = async (user_id, folder_id) =>
     folder_service.list_files((await find_user(user_id))._id, folder_id);
 
-const list_user_tasks = async (user_id) => task_service.list_tasks((await find_user(user_id))._id);
+const list_user_tasks = async (user_id) => {
+    const result = await task_service.list_tasks((await find_user(user_id))._id);
+    return result.tasks;
+};
 
 const list_user_reviews = async (user_id) =>
     review_service.list_my_reviews((await find_user(user_id))._id);

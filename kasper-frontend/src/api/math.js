@@ -4,9 +4,9 @@ import api from './axios';
 const MAX_HISTORY = 6;
 const MAX_ASSISTANT_CHARS = 2500;
 
-export const getMathConversations = async () => {
-    const res = await api.get('/math/conversations');
-    return res.data.data.conversations;
+export const getMathConversations = async (page = 1, limit = 20) => {
+    const res = await api.get('/math/conversations', { params: { page, limit } });
+    return res.data.data;
 };
 
 export const createMathConversation = async () => {

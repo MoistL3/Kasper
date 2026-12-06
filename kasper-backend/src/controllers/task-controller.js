@@ -2,8 +2,8 @@ const task_service = require('../services/task-service.js');
 
 const list_my_tasks = async (req, res, next) => {
     try {
-        const tasks = await task_service.list_tasks(req.user._id);
-        res.status(200).json({ status: 'success', data: { tasks } });
+        const result = await task_service.list_tasks(req.user._id, req.query);
+        res.status(200).json({ status: 'success', data: result });
     } catch (error) {
         next(error);
     }

@@ -2,6 +2,13 @@ const mongoose = require('mongoose');
 const { MathConversation } = require('../models/MathConversation.js');
 const { MathMessage } = require('../models/MathMessage.js');
 const { NotFoundError } = require('../utils/errors.js');
+const DEFAULT_PAGE_SIZE = 20;
+const MAX_PAGE_SIZE = 50;
+
+const to_int = (value, fallback, min, max) => {
+    const n = Number.parseInt(value, 10);
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+};
 
 const to_public_conversation = (conversation) => ({
     id: String(conversation._id),
@@ -10,11 +17,24 @@ const to_public_conversation = (conversation) => ({
     updatedAt: conversation.updatedAt,
 });
 
-const list_conversations = async (user_id) => {
-    const conversations = await MathConversation.find({ user: user_id })
-        .sort({ updatedAt: -1, _id: -1 })
-        .lean();
-    return conversations.map(to_public_conversation);
+const list_conversations = async (user_id, { page, limit } = {}) => {
+    const current_page = to_int(page, 1, 1, 1_000_000);
+    const page_size = to_int(limit, DEFAULT_PAGE_SIZE, 1, MAX_PAGE_SIZE);
+    const filter = { user: user_id };
+    const [conversations, total] = await Promise.all([
+        MathConversation.find(filter)
+            .sort({ updatedAt: -1, _id: -1 })
+            .skip((current_page - 1) * page_size)
+            .limit(page_size)
+            .lean(),
+        MathConversation.countDocuments(filter),
+    ]);
+    return {
+        conversations: conversations.map(to_public_conversation),
+        total,
+        page: current_page,
+        pages: Math.max(1, Math.ceil(total / page_size)),
+    };
 };
 
 const create_conversation = async (user_id) => {

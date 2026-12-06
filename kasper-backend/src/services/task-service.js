@@ -6,6 +6,13 @@ const PRIORITIES = ['low', 'medium', 'high'];
 const MAX_TITLE_LENGTH = 120;
 const MAX_TASKS_PER_USER = 200;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const DEFAULT_PAGE_SIZE = 20;
+const MAX_PAGE_SIZE = 50;
+
+const to_int = (value, fallback, min, max) => {
+    const n = Number.parseInt(value, 10);
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+};
 
 // "YYYY-MM-DD" -> Date at UTC midnight. Empty means "no deadline".
 const parse_deadline = (value) => {
@@ -36,9 +43,22 @@ const assert_valid_id = (task_id) => {
     }
 };
 
-const list_tasks = async (user_id) => {
-    const tasks = await Task.find({ user: user_id }).sort({ createdAt: -1 });
-    return tasks.map(to_public_task);
+const list_tasks = async (user_id, { page, limit } = {}) => {
+    const current_page = to_int(page, 1, 1, 1_000_000);
+    const page_size = to_int(limit, DEFAULT_PAGE_SIZE, 1, MAX_PAGE_SIZE);
+    const [tasks, total] = await Promise.all([
+        Task.find({ user: user_id })
+            .sort({ createdAt: -1, _id: -1 })
+            .skip((current_page - 1) * page_size)
+            .limit(page_size),
+        Task.countDocuments({ user: user_id }),
+    ]);
+    return {
+        tasks: tasks.map(to_public_task),
+        total,
+        page: current_page,
+        pages: Math.max(1, Math.ceil(total / page_size)),
+    };
 };
 
 const create_task = async (user_id, { title, deadline, priority } = {}) => {

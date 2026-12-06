@@ -44,6 +44,9 @@ const titleFromMessage = (message) =>
 export default function MathAssistant() {
     const [messages, setMessages] = useState([]);
     const [conversations, setConversations] = useState([]);
+    const [conversationPage, setConversationPage] = useState(1);
+    const [conversationPages, setConversationPages] = useState(1);
+    const [loadingMoreConversations, setLoadingMoreConversations] = useState(false);
     const [selectedConversationId, setSelectedConversationId] = useState('');
     const [loadingHistory, setLoadingHistory] = useState(true);
     const [loadingConversation, setLoadingConversation] = useState(false);
@@ -67,9 +70,12 @@ export default function MathAssistant() {
         let cancelled = false;
         const loadHistory = async () => {
             try {
-                const saved = await getMathConversations();
+                const savedResult = await getMathConversations(1, 20);
                 if (cancelled) return;
-                setConversations(saved);
+                setConversations(savedResult.conversations);
+                setConversationPage(savedResult.page);
+                setConversationPages(savedResult.pages);
+                const saved = savedResult.conversations;
 
                 if (saved.length > 0) {
                     setLoadingConversation(true);
@@ -281,6 +287,21 @@ export default function MathAssistant() {
         }
     }
 
+    async function loadMoreConversations() {
+        if (loadingMoreConversations || conversationPage >= conversationPages) return;
+        setLoadingMoreConversations(true);
+        try {
+            const result = await getMathConversations(conversationPage + 1, 20);
+            setConversations((current) => [...current, ...result.conversations]);
+            setConversationPage(result.page);
+            setConversationPages(result.pages);
+        } catch (err) {
+            setError(errorMessage(err, 'Could not load more conversations.'));
+        } finally {
+            setLoadingMoreConversations(false);
+        }
+    }
+
     async function handleCopy(message) {
         try {
             await navigator.clipboard.writeText(message.content);
@@ -339,6 +360,16 @@ export default function MathAssistant() {
                     >
                         New chat
                     </button>
+                    {conversationPage < conversationPages && (
+                        <button
+                            type="button"
+                            onClick={loadMoreConversations}
+                            disabled={loadingMoreConversations}
+                            className="h-9 rounded-lg border border-white/[0.09] px-3 text-xs font-medium text-slate-400 transition hover:bg-white/[0.04] hover:text-white disabled:opacity-50"
+                        >
+                            {loadingMoreConversations ? 'Loading...' : 'More'}
+                        </button>
+                    )}
                 </div>
             </div>
 

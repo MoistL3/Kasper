@@ -12,8 +12,8 @@ const ask_math = async (req, res, next) => {
 
 const list_conversations = async (req, res, next) => {
     try {
-        const conversations = await math_conversation_service.list_conversations(req.user._id);
-        res.status(200).json({ status: 'success', data: { conversations } });
+        const result = await math_conversation_service.list_conversations(req.user._id, req.query);
+        res.status(200).json({ status: 'success', data: result });
     } catch (error) {
         next(error);
     }

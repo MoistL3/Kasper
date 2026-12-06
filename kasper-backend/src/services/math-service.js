@@ -1,4 +1,5 @@
 const { AppError, BadRequestError, TooManyRequestsError } = require('../utils/errors.js');
+const crypto = require('crypto');
 const { get_llm_providers, get_vision_provider, REQUEST_TIMEOUT_MS } = require('../config/llm.js');
 const { detect_image_type } = require('../utils/image-type.js');
 const { MathMessage } = require('../models/MathMessage.js');
@@ -183,11 +184,21 @@ const call_provider = async (provider, messages) => {
 
 const ask_math_assistant = async (user_id, { messages, conversationId, clientMessageId } = {}) => {
     const history = validate_messages(messages);
-    if (
-        typeof clientMessageId !== 'string' ||
-        clientMessageId.trim() === '' ||
-        clientMessageId.length > 100
-    ) {
+    const caller_provided_conversation = typeof conversationId === 'string' && conversationId.trim() !== '';
+    let resolved_client_message_id = clientMessageId;
+    if (typeof resolved_client_message_id !== 'string' ||
+        resolved_client_message_id.trim() === '' ||
+        resolved_client_message_id.length > 100) {
+        resolved_client_message_id = crypto.randomUUID();
+    }
+    /*
+     * Older clients may not send conversation/client IDs yet. Keep accepting
+     * those requests and create a conversation/server-side retry ID.
+     */
+    if (typeof conversationId !== 'string' || conversationId.trim() === '') {
+        conversationId = (await math_conversation_service.create_conversation(user_id)).id;
+    }
+    if (typeof resolved_client_message_id !== 'string') {
         throw new BadRequestError('Please provide a valid client message id');
     }
 
@@ -201,7 +212,7 @@ const ask_math_assistant = async (user_id, { messages, conversationId, clientMes
     const prior_user_message = await MathMessage.findOne({
         conversation: conversation._id,
         user: user_id,
-        clientMessageId,
+        clientMessageId: resolved_client_message_id,
         role: 'user',
     });
 
@@ -209,7 +220,7 @@ const ask_math_assistant = async (user_id, { messages, conversationId, clientMes
         await MathMessage.create({
             conversation: conversation._id,
             user: user_id,
-            clientMessageId,
+            clientMessageId: resolved_client_message_id,
             role: 'user',
             content,
             images,
@@ -224,14 +235,14 @@ const ask_math_assistant = async (user_id, { messages, conversationId, clientMes
     const prior_answer = await MathMessage.findOne({
         conversation: conversation._id,
         user: user_id,
-        clientMessageId,
+        clientMessageId: resolved_client_message_id,
         role: 'assistant',
     });
     if (prior_answer) {
         return {
             reply: prior_answer.content,
             truncated: prior_answer.truncated,
-            conversationId: String(conversation._id),
+            ...(caller_provided_conversation && { conversationId: String(conversation._id) }),
         };
     }
 
@@ -270,14 +281,17 @@ const ask_math_assistant = async (user_id, { messages, conversationId, clientMes
             await MathMessage.create({
                 conversation: conversation._id,
                 user: user_id,
-                clientMessageId,
+                clientMessageId: resolved_client_message_id,
                 role: 'assistant',
                 content: result.reply,
                 truncated: result.truncated,
             });
             conversation.updatedAt = new Date();
             await conversation.save();
-            return { ...result, conversationId: String(conversation._id) };
+            return {
+                ...result,
+                ...(caller_provided_conversation && { conversationId: String(conversation._id) }),
+            };
         } catch (error) {
             if (!(error instanceof ProviderError)) throw error;
 

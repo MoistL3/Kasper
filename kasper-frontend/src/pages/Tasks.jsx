@@ -69,6 +69,9 @@ export default function Tasks() {
     const [tasks, setTasks] = useState(null);
     const [loadError, setLoadError] = useState('');
     const [reloadKey, setReloadKey] = useState(0);
+    const [taskPage, setTaskPage] = useState(1);
+    const [taskPages, setTaskPages] = useState(1);
+    const [loadingMoreTasks, setLoadingMoreTasks] = useState(false);
 
     const [title, setTitle] = useState('');
     const [deadline, setDeadline] = useState('');
@@ -80,9 +83,13 @@ export default function Tasks() {
     useEffect(() => {
         let cancelled = false;
         tasksApi
-            .getMyTasks()
+            .getMyTasks(1, 20)
             .then((data) => {
-                if (!cancelled) setTasks(data);
+                if (!cancelled) {
+                    setTasks(data.tasks);
+                    setTaskPage(data.page);
+                    setTaskPages(data.pages);
+                }
             })
             .catch((err) => {
                 if (!cancelled) setLoadError(errorMessage(err, 'Could not load your tasks.'));
@@ -186,6 +193,22 @@ export default function Tasks() {
             },
             'Could not delete the task.'
         );
+
+    async function loadMoreTasks() {
+        if (loadingMoreTasks || taskPage >= taskPages) return;
+        setLoadingMoreTasks(true);
+        setError('');
+        try {
+            const data = await tasksApi.getMyTasks(taskPage + 1, 20);
+            setTasks((prev) => [...prev, ...data.tasks]);
+            setTaskPage(data.page);
+            setTaskPages(data.pages);
+        } catch (err) {
+            setError(errorMessage(err, 'Could not load more tasks.'));
+        } finally {
+            setLoadingMoreTasks(false);
+        }
+    }
 
     return (
         <AppLayout>
@@ -347,6 +370,16 @@ export default function Tasks() {
                             );
                         })}
                     </ul>
+                )}
+                {taskPage < taskPages && (
+                    <button
+                        type="button"
+                        onClick={loadMoreTasks}
+                        disabled={loadingMoreTasks}
+                        className="h-10 w-full rounded-lg border border-white/[0.09] text-xs font-medium text-slate-400 transition hover:bg-white/[0.04] hover:text-white disabled:opacity-60"
+                    >
+                        {loadingMoreTasks ? 'Loading...' : 'Load more tasks'}
+                    </button>
                 )}
             </div>
         </AppLayout>

@@ -34,6 +34,9 @@ export default function FolderDetail() {
     const [data, setData] = useState(null); // { folder, files }
     const [loadError, setLoadError] = useState('');
     const [reloadKey, setReloadKey] = useState(0);
+    const [filePage, setFilePage] = useState(1);
+    const [filePages, setFilePages] = useState(1);
+    const [loadingMoreFiles, setLoadingMoreFiles] = useState(false);
 
     const [uploading, setUploading] = useState(false);
     const [progress, setProgress] = useState(null); // { current, total }
@@ -45,9 +48,13 @@ export default function FolderDetail() {
     useEffect(() => {
         let cancelled = false;
         foldersApi
-            .getFolderFiles(id)
+            .getFolderFiles(id, 1, 20)
             .then((result) => {
-                if (!cancelled) setData(result);
+                if (!cancelled) {
+                    setData(result);
+                    setFilePage(result.page ?? 1);
+                    setFilePages(result.pages ?? 1);
+                }
             })
             .catch((err) => {
                 if (!cancelled) setLoadError(errorMessage(err, 'Could not load this folder.'));
@@ -56,6 +63,22 @@ export default function FolderDetail() {
             cancelled = true;
         };
     }, [id, reloadKey]);
+
+    async function loadMoreFiles() {
+        if (loadingMoreFiles || filePage >= filePages) return;
+        setLoadingMoreFiles(true);
+        setFeedback(null);
+        try {
+            const result = await foldersApi.getFolderFiles(id, filePage + 1, 20);
+            setData((prev) => ({ ...prev, files: [...prev.files, ...result.files] }));
+            setFilePage(result.page ?? filePage + 1);
+            setFilePages(result.pages ?? filePages);
+        } catch (err) {
+            setFeedback({ type: 'error', message: errorMessage(err, 'Could not load more files.') });
+        } finally {
+            setLoadingMoreFiles(false);
+        }
+    }
 
     // Must stay above the early return below (rules of hooks)
     const visibleFiles = useMemo(
@@ -344,6 +367,16 @@ function trackFileActivity(file) {
                             })}
                         </ul>
                     </section>
+                )}
+                {filePage < filePages && (
+                    <button
+                        type="button"
+                        onClick={loadMoreFiles}
+                        disabled={loadingMoreFiles}
+                        className="h-10 w-full rounded-lg border border-white/[0.09] text-xs font-medium text-slate-400 transition hover:bg-white/[0.04] hover:text-white disabled:opacity-60"
+                    >
+                        {loadingMoreFiles ? 'Loading...' : 'Load more files'}
+                    </button>
                 )}
             </div>
 

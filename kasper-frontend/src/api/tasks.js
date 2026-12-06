@@ -1,8 +1,8 @@
 import api from './axios';
 
-export const getMyTasks = async () => {
-    const res = await api.get('/tasks');
-    return res.data.data.tasks;
+export const getMyTasks = async (page = 1, limit = 20) => {
+    const res = await api.get('/tasks', { params: { page, limit } });
+    return res.data.data;
 };
 
 export const createTask = async ({ title, deadline, priority }) => {

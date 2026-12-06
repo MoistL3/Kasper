@@ -1,8 +1,8 @@
 import api from './axios';
 
-export const getFolders = async () => {
-    const res = await api.get('/folders');
-    return res.data.data.folders;
+export const getFolders = async (page = 1, limit = 20) => {
+    const res = await api.get('/folders', { params: { page, limit } });
+    return res.data.data;
 };
 
 export const createFolder = async (name) => {
@@ -20,8 +20,8 @@ export const deleteFolder = async (id) => {
 };
 
 // Returns { folder, files }
-export const getFolderFiles = async (id) => {
-    const res = await api.get(`/folders/${id}/files`);
+export const getFolderFiles = async (id, page = 1, limit = 20) => {
+    const res = await api.get(`/folders/${id}/files`, { params: { page, limit } });
     return res.data.data;
 };
 

@@ -35,6 +35,9 @@ export default function Folders() {
     const [folders, setFolders] = useState(null);
     const [loadError, setLoadError] = useState('');
     const [reloadKey, setReloadKey] = useState(0);
+    const [folderPage, setFolderPage] = useState(1);
+    const [folderPages, setFolderPages] = useState(1);
+    const [loadingMoreFolders, setLoadingMoreFolders] = useState(false);
 
     const [query, setQuery] = useState('');
     const [feedback, setFeedback] = useState(null); // { type: 'success' | 'error', message }
@@ -49,9 +52,13 @@ export default function Folders() {
 
     useEffect(() => {
         let cancelled = false;
-        Promise.resolve(api.list())
+        Promise.resolve(api.list(1, 20))
             .then((result) => {
-                if (!cancelled) setFolders(toList(result));
+                if (!cancelled) {
+                    setFolders(toList(result));
+                    setFolderPage(result.page ?? 1);
+                    setFolderPages(result.pages ?? 1);
+                }
             })
             .catch((err) => {
                 if (!cancelled) setLoadError(errorMessage(err, 'Could not load your folders.'));
@@ -84,6 +91,16 @@ export default function Folders() {
                         </div>
                     ) : (
                         <div className="size-8 animate-spin rounded-full border-2 border-violet-500 border-t-transparent" />
+                    )}
+                    {folderPage < folderPages && (
+                        <button
+                            type="button"
+                            onClick={loadMoreFolders}
+                            disabled={loadingMoreFolders}
+                            className="mt-4 h-10 w-full max-w-5xl rounded-lg border border-white/[0.09] text-xs font-medium text-slate-400 transition hover:bg-white/[0.04] hover:text-white disabled:opacity-60"
+                        >
+                            {loadingMoreFolders ? 'Loading...' : 'Load more folders'}
+                        </button>
                     )}
                 </div>
             </AppLayout>
@@ -172,6 +189,22 @@ export default function Folders() {
                 delete next[folder.id];
                 return next;
             });
+        }
+    }
+
+    async function loadMoreFolders() {
+        if (loadingMoreFolders || folderPage >= folderPages) return;
+        setLoadingMoreFolders(true);
+        setFeedback(null);
+        try {
+            const result = await api.list(folderPage + 1, 20);
+            setFolders((prev) => [...prev, ...toList(result)]);
+            setFolderPage(result.page ?? folderPage + 1);
+            setFolderPages(result.pages ?? folderPages);
+        } catch (err) {
+            setFeedback({ type: 'error', message: errorMessage(err, 'Could not load more folders.') });
+        } finally {
+            setLoadingMoreFolders(false);
         }
     }
 
