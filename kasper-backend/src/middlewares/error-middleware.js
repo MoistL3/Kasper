@@ -29,6 +29,14 @@ const error_handler = (err, req, res, next) => {
         // Duplicate keys are not always email conflicts (for example, Math messages).
         statusCode = 409;
         message = 'This resource already exists';
+        // Which index rejected the write? Without this the cause of a 409 is invisible
+        write_log('warn', 'duplicate_key', {
+            requestId: req.requestId,
+            method: req.method,
+            path: req.originalUrl?.split('?')[0].slice(0, 500),
+            indexName: typeof err.message === 'string' ? err.message.match(/index: (\S+)/)?.[1] : undefined,
+            keyPattern: err.keyPattern,
+        });
     } else if (err.name === 'CastError') {
         statusCode = 400;
         message = `Invalid ${err.path}`;
@@ -40,10 +48,10 @@ const error_handler = (err, req, res, next) => {
         statusCode = 400;
         message = 'Malformed JSON body';
     } else if (err.type === 'entity.too.large') {
-    // JSON body over the parser limit (e.g. an oversized image)
-    statusCode = 413;
-    message = 'Request body is too large';
-}
+        // JSON body over the parser limit (e.g. an oversized image)
+        statusCode = 413;
+        message = 'Request body is too large';
+    }
 
     if (statusCode === 500) {
         write_log('error', 'request_error', {
