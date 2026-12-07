@@ -1,44 +1,87 @@
+name: kasper
+
 services:
-  mongodb:
-    image: mongo:7
-    container_name: kasper-mongo
+  backend:
+    build:
+      context: ./kasper-backend
+    image: kasper-backend:latest
+    container_name: kasper-backend
     restart: unless-stopped
-    ports:
-      - "27018:27017"
+    env_file:
+      - ./kasper-backend/.env
     environment:
-      MONGO_INITDB_ROOT_USERNAME: admin
-      MONGO_INITDB_ROOT_PASSWORD: kasper_dev_password
-    volumes:
-      - mongo_data:/data/db
+      NODE_ENV: production
+      PORT: "3000"
+    expose:
+      - "3000" # داخلي بس: Caddy هو الوحيد اللي يوصله
     healthcheck:
       test:
         [
-          "CMD-SHELL",
-          "mongosh --quiet --username \"$${MONGO_INITDB_ROOT_USERNAME}\" --password \"$${MONGO_INITDB_ROOT_PASSWORD}\" --authenticationDatabase admin --eval 'db.adminCommand({ ping: 1 }).ok' | grep -q 1",
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
         ]
-      interval: 10s
+      interval: 30s
       timeout: 5s
-      retries: 5
-      start_period: 10s
+      start_period: 20s
+      retries: 3
+    stop_grace_period: 15s # لازم يفضل أكبر من SHUTDOWN_TIMEOUT_MS (8000)
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3" # من غيرها اللوج بيملا الديسك مع الوقت
+    networks:
+      - kasper
 
-  localstack:
-    image: localstack/localstack:4.14 # آخر نسخة من غير auth. لو عاوز latest: فك التعليق اللي تحت
-    container_name: kasper-localstack
+  frontend:
+    build:
+      context: ./kasper-frontend
+      args:
+        VITE_API_URL: /api # نفس الدومين، فمفيش CORS
+    image: kasper-frontend:latest
+    container_name: kasper-frontend
+    restart: unless-stopped
+    expose:
+      - "80"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - kasper
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: kasper-caddy
     restart: unless-stopped
     ports:
-      - "4567:4566"
+      - "80:80"
+      - "443:443"
     environment:
-      SERVICES: s3
-      # LOCALSTACK_AUTH_TOKEN: ${LOCALSTACK_AUTH_TOKEN}
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80} # ":80" = HTTP على الـ IP، أو دومين = HTTPS تلقائي
     volumes:
-      - ./localstack/init:/etc/localstack/init/ready.d
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data # فيه شهادات HTTPS، متمسحوش
+      - caddy_config:/config
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_started
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - kasper
 
-  # سيرفر SMTP وهمي للتطوير: بيستقبل الإيميلات ويعرضها في واجهة ويب
-  mailpit:
-    image: axllent/mailpit
-    container_name: kasper-mailpit
-    ports:
-      - "1025:1025"   # SMTP (الباك إند بيبعت هنا)
-      - "8025:8025"   # Web UI (تشوف الإيميلات من هنا)
+networks:
+  kasper:
+
 volumes:
-  mongo_data:
+  caddy_data:
+  caddy_config:
