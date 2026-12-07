@@ -114,10 +114,10 @@ export default function MathAssistant() {
 
     async function run(history, conversationId = selectedConversationId) {
         const requestId = ++requestIdRef.current;
+        let activeConversationId = conversationId;
         setError('');
         setSending(true);
         try {
-            let activeConversationId = conversationId;
             if (!activeConversationId) {
                 const conversation = await createMathConversation();
                 if (requestId !== requestIdRef.current) return;
@@ -149,6 +149,18 @@ export default function MathAssistant() {
             setMessages((prev) => [...prev, createMessage('assistant', reply, { truncated })]);
         } catch (err) {
             if (requestId !== requestIdRef.current) return;
+            if (
+                err.response?.status === 404 &&
+                err.response?.data?.message === 'Conversation not found' &&
+                activeConversationId
+            ) {
+                setSelectedConversationId((current) =>
+                    current === activeConversationId ? '' : current
+                );
+                setConversations((current) =>
+                    current.filter((conversation) => conversation.id !== activeConversationId)
+                );
+            }
             setError(errorMessage(err, 'Could not reach the math assistant. Please try again.'));
         } finally {
             if (requestId === requestIdRef.current) setSending(false);

@@ -9,6 +9,7 @@ jest.mock('../src/services/storage-service.js');
 
 const app = require('../src/app');
 const { createUser } = require('./helper');
+const { MathMessage } = require('../src/models/MathMessage');
 const storage = require('../src/services/storage-service');
 
 // ---------- fake LLM provider (no network, no quota) ----------
@@ -77,8 +78,10 @@ const ask = (authorization, text = 'Solve x^2 = 4') =>
 
 describe('Math assistant API', () => {
     let errorSpy;
+    let messageUpdateSpy;
 
     beforeEach(() => {
+        messageUpdateSpy = null;
         ENV_KEYS.forEach((key) => delete process.env[key]);
         configure();
         fetchMock.mockReset();
@@ -93,7 +96,10 @@ describe('Math assistant API', () => {
         errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
     });
 
-    afterEach(() => errorSpy.mockRestore());
+    afterEach(() => {
+        messageUpdateSpy?.mockRestore();
+        errorSpy.mockRestore();
+    });
 
     afterAll(() => {
         ENV_KEYS.forEach((key) => delete process.env[key]);
@@ -151,6 +157,169 @@ describe('Math assistant API', () => {
 
     // ---------------------------------------------------------------------
     describe('text questions', () => {
+        it('recovers when a concurrent request wins the user-message insert', async () => {
+            const { authorization } = await createUser();
+            const conversation = await request(app)
+                .post('/api/math/conversations')
+                .set('Authorization', authorization)
+                .send();
+            const original_update = MathMessage.findOneAndUpdate.bind(MathMessage);
+            messageUpdateSpy = jest.spyOn(MathMessage, 'findOneAndUpdate').mockImplementation(
+                async (filter, update, options) => {
+                    if (filter.role === 'user') {
+                        await MathMessage.create({
+                            ...filter,
+                            ...update.$set,
+                        });
+                        throw Object.assign(new Error('duplicate key'), { code: 11000 });
+                    }
+                    return original_update(filter, update, options);
+                }
+            );
+            fetchMock.mockResolvedValue(ok('race-safe answer'));
+
+            const res = await request(app)
+                .post('/api/math/chat')
+                .set('Authorization', authorization)
+                .send({
+                    conversationId: conversation.body.data.conversation.id,
+                    clientMessageId: 'user-insert-race',
+                    messages: [{ role: 'user', content: 'Solve x = 1' }],
+                });
+
+            expect(res.status).toBe(200);
+            expect(res.body.data.reply).toBe('race-safe answer');
+            expect(await MathMessage.countDocuments({ role: 'user', clientMessageId: 'user-insert-race' })).toBe(1);
+        });
+
+        it('rejects a duplicate client message id when its content differs', async () => {
+            const { authorization } = await createUser();
+            const conversation = await request(app)
+                .post('/api/math/conversations')
+                .set('Authorization', authorization)
+                .send();
+            const original_update = MathMessage.findOneAndUpdate.bind(MathMessage);
+            messageUpdateSpy = jest.spyOn(MathMessage, 'findOneAndUpdate').mockImplementation(
+                async (filter, update, options) => {
+                    if (filter.role === 'user') {
+                        await MathMessage.create({
+                            ...filter,
+                            ...update.$set,
+                            content: 'Different question',
+                        });
+                        throw Object.assign(new Error('duplicate key'), { code: 11000 });
+                    }
+                    return original_update(filter, update, options);
+                }
+            );
+
+            const res = await request(app)
+                .post('/api/math/chat')
+                .set('Authorization', authorization)
+                .send({
+                    conversationId: conversation.body.data.conversation.id,
+                    clientMessageId: 'user-id-content-mismatch',
+                    messages: [{ role: 'user', content: 'Solve x = 1' }],
+                });
+
+            expect(res.status).toBe(400);
+            expect(res.body.message).toBe('Client message id was already used');
+            expect(fetchMock).not.toHaveBeenCalled();
+        });
+
+        it('returns the saved answer when a concurrent request wins the assistant-message insert', async () => {
+            const { authorization } = await createUser();
+            const conversation = await request(app)
+                .post('/api/math/conversations')
+                .set('Authorization', authorization)
+                .send();
+            const original_update = MathMessage.findOneAndUpdate.bind(MathMessage);
+            messageUpdateSpy = jest.spyOn(MathMessage, 'findOneAndUpdate').mockImplementation(
+                async (filter, update, options) => {
+                    if (filter.role === 'assistant') {
+                        await MathMessage.create({
+                            ...filter,
+                            content: update.$set.content,
+                            truncated: update.$set.truncated,
+                        });
+                        throw Object.assign(new Error('duplicate key'), { code: 11000 });
+                    }
+                    return original_update(filter, update, options);
+                }
+            );
+            fetchMock.mockResolvedValue(ok('winner answer'));
+
+            const res = await request(app)
+                .post('/api/math/chat')
+                .set('Authorization', authorization)
+                .send({
+                    conversationId: conversation.body.data.conversation.id,
+                    clientMessageId: 'assistant-insert-race',
+                    messages: [{ role: 'user', content: 'Solve x = 1' }],
+                });
+
+            expect(res.status).toBe(200);
+            expect(res.body.data.reply).toBe('winner answer');
+            expect(await MathMessage.countDocuments({
+                conversation: conversation.body.data.conversation.id,
+                role: 'assistant',
+            })).toBe(1);
+        });
+
+        it('handles concurrent retries with the same client message id idempotently', async () => {
+            const { authorization } = await createUser();
+            const conversation = await request(app)
+                .post('/api/math/conversations')
+                .set('Authorization', authorization)
+                .send();
+            expect(conversation.status).toBe(201);
+
+            fetchMock.mockResolvedValue(ok('idempotent answer'));
+            const body = {
+                conversationId: conversation.body.data.conversation.id,
+                clientMessageId: 'concurrent-retry-id',
+                messages: [{ role: 'user', content: 'Solve x = 1' }],
+            };
+
+            const responses = await Promise.all([
+                request(app).post('/api/math/chat').set('Authorization', authorization).send(body),
+                request(app).post('/api/math/chat').set('Authorization', authorization).send(body),
+            ]);
+
+            expect(responses.map((res) => res.status).sort()).toEqual([200, 200]);
+            expect(responses.every((res) => res.body.data.reply === 'idempotent answer')).toBe(true);
+        });
+
+        it('stores the assistant answer when an older unique index does not include the role', async () => {
+            const { authorization } = await createUser();
+            const conversation = await request(app)
+                .post('/api/math/conversations')
+                .set('Authorization', authorization)
+                .send();
+            const legacyIndexName = 'legacy_math_message_client_id_unique';
+            await MathMessage.collection.createIndex(
+                { conversation: 1, clientMessageId: 1 },
+                { unique: true, name: legacyIndexName }
+            );
+            fetchMock.mockResolvedValue(ok('legacy-index-safe answer'));
+
+            try {
+                const res = await request(app)
+                    .post('/api/math/chat')
+                    .set('Authorization', authorization)
+                    .send({
+                        conversationId: conversation.body.data.conversation.id,
+                        clientMessageId: 'legacy-index-id',
+                        messages: [{ role: 'user', content: 'Solve x = 1' }],
+                    });
+
+                expect(res.status).toBe(200);
+                expect(res.body.data.reply).toBe('legacy-index-safe answer');
+            } finally {
+                await MathMessage.collection.dropIndex(legacyIndexName);
+            }
+        });
+
         it('sends the question to the primary provider and returns the reply', async () => {
             const { authorization } = await createUser();
             fetchMock.mockResolvedValueOnce(ok('**x = ±2**'));

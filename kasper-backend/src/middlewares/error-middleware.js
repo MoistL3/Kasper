@@ -26,9 +26,9 @@ const error_handler = (err, req, res, next) => {
         statusCode = 400;
         message = Object.values(err.errors).map((e) => e.message).join(', ');
     } else if (err.code === 11000) {
-        // Unique index violation (e.g. two simultaneous registers with same email)
+        // Duplicate keys are not always email conflicts (for example, Math messages).
         statusCode = 409;
-        message = 'Email is already registered';
+        message = 'This resource already exists';
     } else if (err.name === 'CastError') {
         statusCode = 400;
         message = `Invalid ${err.path}`;

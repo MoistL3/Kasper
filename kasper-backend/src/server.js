@@ -20,6 +20,30 @@ const PORT = Number(process.env.PORT) || 3000;
 let httpServer = null;
 let shuttingDown = false;
 
+// must stay lower than the container stop grace period
+// (Docker: stop_grace_period, default 10s)
+const DEFAULT_SHUTDOWN_TIMEOUT_MS = 8000;
+const get_shutdown_timeout_ms = () => {
+    const raw = process.env.SHUTDOWN_TIMEOUT_MS;
+    if (raw === undefined || raw === null || String(raw).trim() === '') {
+        return DEFAULT_SHUTDOWN_TIMEOUT_MS;
+    }
+    if (!/^\d+$/.test(String(raw).trim())) {
+        write_log('warn', 'invalid_shutdown_timeout', {
+            reason: 'SHUTDOWN_TIMEOUT_MS must be an integer between 1000 and 60000',
+        });
+        return DEFAULT_SHUTDOWN_TIMEOUT_MS;
+    }
+    const value = Number.parseInt(String(raw).trim(), 10);
+    if (value < 1000 || value > 60000) {
+        write_log('warn', 'invalid_shutdown_timeout', {
+            reason: 'SHUTDOWN_TIMEOUT_MS must be an integer between 1000 and 60000',
+        });
+        return DEFAULT_SHUTDOWN_TIMEOUT_MS;
+    }
+    return value;
+};
+
 const shutdown = (signal, exitCode = 0) => {
     if (shuttingDown) return;
     shuttingDown = true;
@@ -28,14 +52,21 @@ const shutdown = (signal, exitCode = 0) => {
     const forceExitTimer = setTimeout(() => {
         write_log('error', 'server_shutdown_timeout', { signal });
         process.exit(1);
-    }, 10_000);
+    }, get_shutdown_timeout_ms());
+    forceExitTimer.unref();
 
     const closeConnections = async () => {
         try {
             if (httpServer) {
+                if (typeof httpServer.closeIdleConnections === 'function') {
+                    httpServer.closeIdleConnections();
+                }
                 await new Promise((resolve, reject) => {
                     httpServer.close((error) => (error ? reject(error) : resolve()));
                 });
+                if (typeof httpServer.closeIdleConnections === 'function') {
+                    httpServer.closeIdleConnections();
+                }
             }
             await mongoose.connection.close();
             clearTimeout(forceExitTimer);
@@ -93,4 +124,4 @@ if (require.main === module) {
     startServer();
 }
 
-module.exports = { startServer, shutdown };
+module.exports = { startServer, shutdown, get_shutdown_timeout_ms };

@@ -3,6 +3,10 @@ const cors = require('cors');
 const helmet = require('helmet');
 const mongoose = require('mongoose');
 const { request_logger } = require('./middlewares/request-logger');
+const {
+    get_allowed_origins,
+    get_trust_proxy_hops,
+} = require('./config/environment');
 const authRoutes = require('./routes/auth-routes');
 const profileRoutes = require('./routes/profile-routes');
 const academicRoutes = require('./routes/academic-routes');
@@ -19,7 +23,7 @@ const adminRoutes = require('./routes/admin-routes');
 const app = express();
 
 app.use(request_logger);
-app.set('trust proxy', 1);
+app.set('trust proxy', get_trust_proxy_hops());
 app.use(
     helmet({
         contentSecurityPolicy: {
@@ -35,24 +39,23 @@ app.use(
     })
 );
 
-const allowedOrigins = [
-    process.env.CORS_ORIGIN,
-    process.env.FRONTEND_URL,
-]
-    .filter(Boolean)
-    .flatMap((value) => value.split(','))
-    .map((value) => value.trim())
-    .filter(Boolean);
-
 app.use(cors({
     origin(origin, callback) {
-        if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
+        if (!origin) {
             callback(null, true);
             return;
         }
-        callback(null, false);
+        const allowedOrigins = get_allowed_origins();
+        if (allowedOrigins.length > 0) {
+            callback(null, allowedOrigins.includes(origin));
+            return;
+        }
+        if (process.env.NODE_ENV === 'production') {
+            callback(null, false);
+            return;
+        }
+        callback(null, origin === 'http://localhost:5173');
     },
-    credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-ID'],
 }));

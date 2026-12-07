@@ -47,8 +47,8 @@
   - Automatic session restoration on page reload via `/api/auth/me` and Axios request interceptors.
   - Protected and public route guards (`ProtectedRoute`, `PublicRoute`) on the client side.
 - **Role-Based Access Control (RBAC):**
-  - Supports `member`, `lead`, and `admin` roles via reusable middleware (`protect` & `restrictTo`).
-  - Privilege escalation prevention during registration (all new users default strictly to `member`).
+  - Supports `student`, `lead`, and `admin` roles via reusable middleware (`protect` & `restrictTo`).
+  - Privilege escalation prevention during registration (all new users default strictly to `student`).
 - **User Profile & S3 Avatar Storage:**
   - Lazy profile initialization (`1:1` relationship with User) supporting custom bios (up to 300 characters).
   - Avatar upload (`JPEG`, `PNG`, `WebP` up to `2MB`) validated via **magic-byte file signature inspection** rather than trusting client headers.
@@ -169,9 +169,14 @@ The React application will be available at `http://localhost:5173`.
 | `MONGO_URI` | MongoDB connection URI | `mongodb://admin:kasper_dev_password@localhost:27018/kasper?authSource=admin` |
 | `JWT_SECRET` | Secret key used to sign JWT tokens | `change_me_to_a_long_random_string` |
 | `JWT_EXPIRES_IN` | Token expiration duration | `1d` |
-| `S3_ENDPOINT` | S3 / LocalStack endpoint URL | `http://localhost:4567` |
-| `S3_REGION` | AWS S3 region | `us-east-1` |
-| `S3_BUCKET` | Target S3 bucket name for avatars | `kasper-avatars` |
+| `NODE_ENV` | Runtime environment | `development` |
+| `CORS_ORIGIN` | Comma-separated allowed frontend origins | `http://localhost:5173` |
+| `FRONTEND_URL` | Alternative single allowed frontend origin | `http://localhost:5173` |
+| `TRUST_PROXY_HOPS` | Number of reverse proxies in front of the app | `0` in development, `1` in production |
+| `SHUTDOWN_TIMEOUT_MS` | Graceful shutdown timeout in milliseconds | `8000` |
+| `AWS_REGION` | AWS S3 region | `us-east-1` |
+| `AWS_S3_BUCKET` | Target S3 bucket name | `kasper-avatars` |
+| `AWS_S3_ENDPOINT` | Custom S3 endpoint for LocalStack only | `http://localhost:4567` |
 | `AWS_ACCESS_KEY_ID` | AWS / LocalStack access key | `test` |
 | `AWS_SECRET_ACCESS_KEY` | AWS / LocalStack secret key | `test` |
 
@@ -179,7 +184,7 @@ The React application will be available at `http://localhost:5173`.
 
 | Variable | Description | Default |
 | :--- | :--- | :--- |
-| `VITE_API_URL` | Base URL for backend API requests | `http://localhost:3000/api` |
+| `VITE_API_URL` | Base URL for backend API requests | `/api` |
 
 ---
 
@@ -197,7 +202,7 @@ All protected endpoints require the `Authorization: Bearer <token>` header.
 
 | Method | Endpoint | Auth | Description |
 | :--- | :--- | :---: | :--- |
-| `POST` | `/api/auth/register` | Public | Register a new `member` account and return a JWT |
+| `POST` | `/api/auth/register` | Public | Register a new `student` account and return a verification result |
 | `POST` | `/api/auth/login` | Public | Authenticate user credentials and return a JWT |
 | `GET` | `/api/auth/me` | Bearer | Retrieve the currently authenticated user's details |
 
@@ -209,6 +214,14 @@ All protected endpoints require the `Authorization: Bearer <token>` header.
 | `PATCH` | `/api/profile/me` | Bearer | Update user bio (`max 300 chars`) |
 | `PUT` | `/api/profile/me/avatar` | Bearer | Upload/replace profile avatar (`multipart/form-data`, field: `avatar`) |
 | `DELETE` | `/api/profile/me/avatar` | Bearer | Delete current profile avatar from S3 and profile record |
+
+---
+
+## Deployment Notes
+
+Set `CORS_ORIGIN` / `FRONTEND_URL` to the exact deployed frontend origin, `SHUTDOWN_TIMEOUT_MS` to keep graceful shutdown below the container stop grace period, and `TRUST_PROXY_HOPS` to the number of reverse proxies in front of the app.
+
+Number of reverse proxies in front of the app. The backend port must be reachable ONLY from the proxy (security group / 127.0.0.1 binding), otherwise clients can spoof X-Forwarded-For.
 
 ---
 

@@ -26,6 +26,23 @@ const image_hashes = (data_urls) =>
         return crypto.createHash('sha256').update(Buffer.from(match[1], 'base64')).digest('hex');
     });
 
+const assistant_message_id = (client_message_id) =>
+    `assistant:${crypto.createHash('sha256').update(client_message_id).digest('hex')}`;
+
+const is_duplicate_key_error = (error) => error?.code === 11000;
+
+const assert_same_user_message = (message, content, incoming_image_hashes) => {
+    const previous_hashes = message.imageHashes?.length
+        ? message.imageHashes
+        : image_hashes(message.images);
+    if (
+        message.content !== content ||
+        JSON.stringify(previous_hashes) !== JSON.stringify(incoming_image_hashes)
+    ) {
+        throw new BadRequestError('Client message id was already used');
+    }
+};
+
 const store_math_images = async (user_id, conversation_id, data_urls) => {
     const keys = [];
     for (const url of data_urls) {
@@ -230,12 +247,13 @@ const ask_math_assistant = async (user_id, { messages, conversationId, clientMes
     const images = has_images
         ? latest_message.content.slice(1).map((part) => part.image_url.url)
         : [];
-    const prior_user_message = await MathMessage.findOne({
+    const user_message_filter = {
         conversation: conversation._id,
         user: user_id,
         clientMessageId: resolved_client_message_id,
         role: 'user',
-    }).select('+imageHashes');
+    };
+    const prior_user_message = await MathMessage.findOne(user_message_filter).select('+imageHashes');
 
     const incoming_image_hashes = image_hashes(images);
     if (!prior_user_message) {
@@ -243,38 +261,53 @@ const ask_math_assistant = async (user_id, { messages, conversationId, clientMes
             ? await store_math_images(user_id, String(conversation._id), images)
             : [];
         try {
-            await MathMessage.create({
-                conversation: conversation._id,
-                user: user_id,
-                clientMessageId: resolved_client_message_id,
-                role: 'user',
-                content,
-                images: stored_images,
-                imageHashes: incoming_image_hashes,
-            });
-        } catch (error) {
-            await Promise.allSettled(
-                stored_images.map((key) => storage.delete_object(key))
+            await MathMessage.findOneAndUpdate(
+                user_message_filter,
+                {
+                    $set: {
+                        content,
+                        images: stored_images,
+                        imageHashes: incoming_image_hashes,
+                    },
+                    $setOnInsert: {
+                        conversation: conversation._id,
+                        user: user_id,
+                        clientMessageId: resolved_client_message_id,
+                        role: 'user',
+                    },
+                },
+                {
+                    upsert: true,
+                    new: true,
+                    runValidators: true,
+                    setDefaultsOnInsert: true,
+                }
             );
-            throw error;
+        } catch (error) {
+            if (stored_images.length) {
+                await Promise.allSettled(stored_images.map((key) => storage.delete_object(key)));
+            }
+            if (!is_duplicate_key_error(error)) throw error;
+
+            const duplicate_user_message = await MathMessage.findOne(user_message_filter)
+                .select('+imageHashes');
+            if (!duplicate_user_message) throw error;
+            assert_same_user_message(duplicate_user_message, content, incoming_image_hashes);
         }
     } else {
-        const previous_hashes = prior_user_message.imageHashes?.length
-            ? prior_user_message.imageHashes
-            : image_hashes(prior_user_message.images);
-        if (
-            prior_user_message.content !== content ||
-            JSON.stringify(previous_hashes) !== JSON.stringify(incoming_image_hashes)
-        ) {
-            throw new BadRequestError('Client message id was already used');
-        }
+        assert_same_user_message(prior_user_message, content, incoming_image_hashes);
     }
 
-    const prior_answer = await MathMessage.findOne({
+    const assistant_client_message_id = assistant_message_id(resolved_client_message_id);
+    const prior_answer_filter = {
         conversation: conversation._id,
         user: user_id,
-        clientMessageId: resolved_client_message_id,
+        clientMessageId: assistant_client_message_id,
         role: 'assistant',
+    };
+    const prior_answer = await MathMessage.findOne(prior_answer_filter) ?? await MathMessage.findOne({
+        ...prior_answer_filter,
+        clientMessageId: resolved_client_message_id,
     });
     if (prior_answer) {
         return {
@@ -316,18 +349,46 @@ const ask_math_assistant = async (user_id, { messages, conversationId, clientMes
     for (const provider of providers) {
         try {
             const result = await call_provider(provider, payload);
-            await MathMessage.create({
+            const assistant_message_filter = {
                 conversation: conversation._id,
                 user: user_id,
-                clientMessageId: resolved_client_message_id,
+                clientMessageId: assistant_client_message_id,
                 role: 'assistant',
-                content: result.reply,
-                truncated: result.truncated,
-            });
+            };
+            let saved_answer;
+            try {
+                saved_answer = await MathMessage.findOneAndUpdate(
+                    assistant_message_filter,
+                    {
+                        $set: {
+                            content: result.reply,
+                            truncated: result.truncated,
+                        },
+                        $setOnInsert: {
+                            conversation: conversation._id,
+                            user: user_id,
+                            clientMessageId: assistant_client_message_id,
+                            role: 'assistant',
+                            images: [],
+                        },
+                    },
+                    {
+                        upsert: true,
+                        new: true,
+                        runValidators: true,
+                        setDefaultsOnInsert: true,
+                    }
+                );
+            } catch (error) {
+                if (!is_duplicate_key_error(error)) throw error;
+                saved_answer = await MathMessage.findOne(assistant_message_filter);
+                if (!saved_answer) throw error;
+            }
             conversation.updatedAt = new Date();
             await conversation.save();
             return {
-                ...result,
+                reply: saved_answer?.content ?? result.reply,
+                truncated: saved_answer?.truncated ?? result.truncated,
                 ...(caller_provided_conversation && { conversationId: String(conversation._id) }),
             };
         } catch (error) {
