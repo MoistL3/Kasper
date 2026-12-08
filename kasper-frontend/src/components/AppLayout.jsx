@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
-import { useProfile } from '../context/ProfileContext';
+import { useAuth } from '../context/auth-context';
+import { useProfile } from '../context/profile-context';
 import { recordRecentActivity } from '../api/recent';
 
 import Avatar from './Avatar';

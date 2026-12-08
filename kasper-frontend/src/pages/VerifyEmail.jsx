@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/auth-context';
 import { Alert, AuthLayout, Icon } from '../components/UI';
 
 const RESEND_SECONDS = 60; // نفس الـ cooldown بتاع الباك إند

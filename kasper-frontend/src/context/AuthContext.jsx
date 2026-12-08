@@ -1,7 +1,6 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import api, { AUTH_UNAUTHORIZED_EVENT } from '../api/axios';
-
-const AuthContext = createContext(null);
+import { AuthContext } from './auth-context';
 
 const removeStoredToken = () => {
     try {
@@ -141,12 +140,4 @@ export function AuthProvider({ children }) {
             {children}
         </AuthContext.Provider>
     );
-}
-
-export function useAuth() {
-    const context = useContext(AuthContext);
-    if (!context) {
-        throw new Error('useAuth must be used inside an AuthProvider');
-    }
-    return context;
 }

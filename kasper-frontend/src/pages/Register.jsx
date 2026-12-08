@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/auth-context';
 import { Alert, AuthLayout, Field, Icon, SelectField } from '../components/UI';
 import { getAcademicStructure } from '../api/academic';
 

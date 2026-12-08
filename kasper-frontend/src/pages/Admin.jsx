@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import AppLayout from '../components/AppLayout';
 import Avatar from '../components/Avatar';
 import { Alert, Icon } from '../components/UI';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/auth-context';
 import * as adminApi from '../api/admin';
 
 const PAGE_SIZE = 20;
@@ -123,8 +123,6 @@ export default function Admin() {
 
     useEffect(() => {
         let cancelled = false;
-        setDashboardLoading(true);
-        setDashboardError('');
 
         Promise.all([adminApi.getAdminStats(), adminApi.getAdminAuditLog()])
             .then(([nextStats, nextAudit]) => {
@@ -171,20 +169,9 @@ export default function Admin() {
     }, [search, page]);
 
     useEffect(() => {
-        if (!selectedUserId) {
-            setDetail(null);
-            setDetailError('');
-            return undefined;
-        }
+        if (!selectedUserId) return undefined;
 
         let cancelled = false;
-        setDetail(null);
-        setDetailLoading(true);
-        setDetailError('');
-        setActiveTab('overview');
-        setTabLoading(false);
-        setExpandedFolderId('');
-        setActionError('');
 
         adminApi.getAdminUserDetail(selectedUserId)
             .then((result) => {
@@ -206,8 +193,6 @@ export default function Admin() {
         if (Object.prototype.hasOwnProperty.call(tabCache, cacheKey)) return undefined;
 
         let cancelled = false;
-        setTabLoading(true);
-        setTabError('');
 
         const loaders = {
             folders: adminApi.getAdminUserFolders,
@@ -240,6 +225,31 @@ export default function Admin() {
         const last = Math.min(usersResult.page * PAGE_SIZE, usersResult.total);
         return `${first}–${last} of ${numberOf(usersResult.total)} users`;
     }, [usersResult.page, usersResult.total]);
+
+    const handleSelectUser = (userId) => {
+        if (userId === selectedUserId) return;
+
+        setSelectedUserId(userId);
+        setDetail(null);
+        setDetailLoading(true);
+        setDetailError('');
+        setActiveTab('overview');
+        setTabLoading(false);
+        setTabError('');
+        setExpandedFolderId('');
+        setActionError('');
+    };
+
+    const handleTabChange = (tabId) => {
+        setActiveTab(tabId);
+        setTabError('');
+        const cacheKey = `${selectedUserId}:${tabId}`;
+        setTabLoading(
+            tabId !== 'overview' &&
+                Boolean(selectedUserId) &&
+                !Object.prototype.hasOwnProperty.call(tabCache, cacheKey)
+        );
+    };
 
     const handleStatusChange = async () => {
         if (!detailUser || statusBusy || isSelectedSelf) return;
@@ -372,7 +382,7 @@ export default function Admin() {
                                         <td colSpan={4} className="p-0">
                                             <button
                                                 type="button"
-                                                onClick={() => setSelectedUserId(idOf(item))}
+                                                onClick={() => handleSelectUser(idOf(item))}
                                                 aria-pressed={selected}
                                                 className={`grid w-full grid-cols-[minmax(170px,1.4fr)_75px_minmax(160px,1.5fr)_95px] items-center border-b border-white/[0.05] px-2 py-3 text-left text-xs transition hover:bg-white/[0.035] ${selected ? 'bg-violet-500/[0.08]' : ''}`}
                                             >
@@ -487,7 +497,7 @@ export default function Admin() {
                                     <button
                                         key={tab.id}
                                         type="button"
-                                        onClick={() => { setActiveTab(tab.id); setTabError(''); }}
+                                        onClick={() => handleTabChange(tab.id)}
                                         className={`shrink-0 border-b-2 px-3 py-2.5 text-xs font-medium transition ${activeTab === tab.id ? 'border-violet-400 text-violet-200' : 'border-transparent text-slate-500 hover:text-slate-300'}`}
                                     >
                                         {tab.label}

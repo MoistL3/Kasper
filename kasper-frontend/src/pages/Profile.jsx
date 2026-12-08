@@ -4,8 +4,8 @@ import AppLayout from '../components/AppLayout';
 import Avatar from '../components/Avatar';
 import SelectionCart from '../components/SelectionCart';
 import { Alert, Icon } from '../components/UI';
-import { useAuth } from '../context/AuthContext';
-import { useProfile } from '../context/ProfileContext';
+import { useAuth } from '../context/auth-context';
+import { useProfile } from '../context/profile-context';
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_AVATAR_SIZE = 2 * 1024 * 1024; // keep in sync with the backend limit

@@ -1,8 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { useAuth } from './AuthContext';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useAuth } from './auth-context';
+import { ProfileContext } from './profile-context';
 import * as profileApi from '../api/profile';
-
-const ProfileContext = createContext(null);
 
 export function ProfileProvider({ children }) {
     const { user } = useAuth();
@@ -71,12 +70,4 @@ export function ProfileProvider({ children }) {
     );
 
     return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;
-}
-
-export function useProfile() {
-    const context = useContext(ProfileContext);
-    if (!context) {
-        throw new Error('useProfile must be used inside a ProfileProvider');
-    }
-    return context;
 }

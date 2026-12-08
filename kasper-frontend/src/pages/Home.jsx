@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import AppLayout from '../components/AppLayout';
 import { Icon } from '../components/UI';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/auth-context';
 import { getRecentActivities } from '../api/recent';
 
 const TOOLS = [
@@ -69,38 +69,32 @@ export default function Home() {
 
     const userId = user?.id ?? user?._id;
 
-   const [recent, setRecent] = useState([]);
-    const [recentLoading, setRecentLoading] = useState(true);
+    const [recent, setRecent] = useState([]);
+    const [recentLoadedFor, setRecentLoadedFor] = useState(null);
+    const recentLoading = Boolean(userId && recentLoadedFor !== userId);
+    const visibleRecent = userId && recentLoadedFor === userId ? recent : [];
 
-useEffect(() => {
-    let isMounted = true;
+    useEffect(() => {
+        if (!userId) return undefined;
 
-    const loadRecentActivities = async () => {
-        try {
-            const activities = await getRecentActivities();
-
-            if (isMounted) {
-                setRecent(activities);
+        let isMounted = true;
+        const loadRecentActivities = async () => {
+            try {
+                const activities = await getRecentActivities();
+                if (isMounted) setRecent(activities);
+            } catch (error) {
+                console.error('Failed to load recent activities:', error);
+                if (isMounted) setRecent([]);
+            } finally {
+                if (isMounted) setRecentLoadedFor(userId);
             }
-        } catch (error) {
-            console.error('Failed to load recent activities:', error);
-        } finally {
-            if (isMounted) {
-                setRecentLoading(false);
-            }
-        }
-    };
+        };
 
-    if (userId) {
         loadRecentActivities();
-    } else {
-        setRecentLoading(false);
-    }
-
-    return () => {
-        isMounted = false;
-    };
-}, [userId]);
+        return () => {
+            isMounted = false;
+        };
+    }, [userId]);
 
     const firstName = user?.name?.trim().split(/\s+/)[0] || 'there';
 
@@ -217,14 +211,14 @@ useEffect(() => {
                             Loading recent activity...
                         </p>
                     ) :
-                    recent.length > 0 ? (
+                    visibleRecent.length > 0 ? (
                         <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#11161f]/90">
-                            {recent.map((item, index) => (
+                            {visibleRecent.map((item, index) => (
                                 <Link
                                     key={item.path}
                                     to={item.path}
                                     className={`flex items-center gap-4 px-4 py-4 transition hover:bg-white/[0.04] sm:px-5 ${
-                                        index !== recent.length - 1
+                                        index !== visibleRecent.length - 1
                                             ? 'border-b border-white/[0.06]'
                                             : ''
                                     }`}
