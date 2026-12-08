@@ -50,23 +50,23 @@ jobs:
       - name: Configure SSH
         env:
           SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
-          KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
         run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
-          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H "${{ secrets.EC2_HOST }}" >> ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
 
       - name: Deploy
         env:
           TARGET: ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}
         run: |
-          ssh "$TARGET" 'bash -se' <<'EOF'
-          cd ~/Kasper
-          git fetch origin main
-          git reset --hard origin/main
-          docker compose up -d --build
-          docker image prune -f
+          ssh -o StrictHostKeyChecking=no "$TARGET" 'bash -se' <<'EOF'
+            cd ~/Kasper
+            git fetch origin main
+            git reset --hard origin/main
+            docker compose up -d --build
           EOF
 
       - name: Smoke test
