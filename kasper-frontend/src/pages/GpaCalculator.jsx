@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import AppLayout from '../components/AppLayout';
 import { Alert, Icon } from '../components/UI';
 import { DEFAULT_SYSTEM, GPA_SYSTEMS } from '../config/gpa-scales';
@@ -40,24 +40,16 @@ const formatPointsRange = (band) =>
 
 export default function GpaCalculator() {
     const { profile, loading: profileLoading, saveAcademicGpa } = useProfile();
-    const [systemKey, setSystemKey] = useState(DEFAULT_SYSTEM);
+    const [gpaDraft, setGpaDraft] = useState(null);
+    const [systemOverride, setSystemOverride] = useState(null);
     const [courses, setCourses] = useState(() => Array.from({ length: INITIAL_ROWS }, createCourse));
-    const [useCumulative, setUseCumulative] = useState(false);
-    const [previousGpa, setPreviousGpa] = useState('');
-    const [previousCredits, setPreviousCredits] = useState('');
+    const [useCumulativeOverride, setUseCumulativeOverride] = useState(null);
     const [gpaSaveState, setGpaSaveState] = useState({ status: 'idle', message: '' });
-    const [gpaLoaded, setGpaLoaded] = useState(false);
-
-    useEffect(() => {
-        if (profileLoading || gpaLoaded || !profile) return;
-        if (profile.academicGpa) {
-            setSystemKey(profile.academicGpa.system);
-            setPreviousGpa(String(profile.academicGpa.gpa));
-            setPreviousCredits(String(profile.academicGpa.credits));
-            setUseCumulative(true);
-        }
-        setGpaLoaded(true);
-    }, [profile, profileLoading, gpaLoaded]);
+    const savedGpa = profile?.academicGpa;
+    const systemKey = systemOverride ?? savedGpa?.system ?? DEFAULT_SYSTEM;
+    const previousGpa = gpaDraft?.gpa ?? (savedGpa ? String(savedGpa.gpa) : '');
+    const previousCredits = gpaDraft?.credits ?? (savedGpa ? String(savedGpa.credits) : '');
+    const useCumulative = useCumulativeOverride ?? Boolean(savedGpa);
 
     const system = GPA_SYSTEMS[systemKey];
 
@@ -85,6 +77,16 @@ export default function GpaCalculator() {
         setCourses((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)));
     }
 
+    function updateGpaDraft(patch) {
+        setGpaDraft({
+            gpa: previousGpa,
+            credits: previousCredits,
+            system: systemKey,
+            ...patch,
+        });
+        setGpaSaveState({ status: 'idle', message: '' });
+    }
+
     function addCourse() {
         setCourses((prev) => (prev.length >= MAX_COURSES ? prev : [...prev, createCourse()]));
     }
@@ -95,16 +97,15 @@ export default function GpaCalculator() {
 
     function clearAll() {
         setCourses(Array.from({ length: INITIAL_ROWS }, createCourse));
-        setPreviousGpa('');
-        setPreviousCredits('');
-        setUseCumulative(false);
+        setGpaDraft({ gpa: '', credits: '', system: systemKey });
+        setUseCumulativeOverride(false);
     }
 
     function handleSystemChange(key) {
         if (key === systemKey) return;
         // Marks are system-independent, so they stay. A previous GPA from the other system is meaningless.
-        setSystemKey(key);
-        setPreviousGpa('');
+        setSystemOverride(key);
+        setGpaDraft({ gpa: '', credits: previousCredits, system: key });
         setGpaSaveState({ status: 'idle', message: '' });
     }
 
@@ -292,7 +293,7 @@ export default function GpaCalculator() {
                             <input
                                 type="checkbox"
                                 checked={useCumulative}
-                                onChange={(e) => setUseCumulative(e.target.checked)}
+                                onChange={(e) => setUseCumulativeOverride(e.target.checked)}
                                 className="size-4 accent-violet-500"
                             />
                             <span className="text-sm font-semibold text-white">
@@ -318,7 +319,7 @@ export default function GpaCalculator() {
                                         step="0.01"
                                         value={previousGpa}
                                         placeholder={`0 – ${system.max}`}
-                                        onChange={(e) => setPreviousGpa(e.target.value)}
+                                        onChange={(e) => updateGpaDraft({ gpa: e.target.value })}
                                         className={`${INPUT_BASE} ${inputTone(cumulative?.status === 'invalid')}`}
                                     />
                                 </div>
@@ -337,7 +338,7 @@ export default function GpaCalculator() {
                                         step="0.5"
                                         value={previousCredits}
                                         placeholder="e.g. 60"
-                                        onChange={(e) => setPreviousCredits(e.target.value)}
+                                        onChange={(e) => updateGpaDraft({ credits: e.target.value })}
                                         className={`${INPUT_BASE} ${inputTone(cumulative?.status === 'invalid')}`}
                                     />
                                 </div>
