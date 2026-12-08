@@ -242,12 +242,12 @@ export default function Profile() {
             </div>
 
             {feedback && (
-                <div className="mb-6 max-w-4xl">
+                <div className="mb-6 w-full max-w-none">
                     <Notice type={feedback.type} message={feedback.message} />
                 </div>
             )}
 
-            <div className="grid max-w-4xl items-start gap-6 lg:grid-cols-[280px_1fr]">
+            <div className="grid w-full max-w-none items-start gap-6 lg:grid-cols-[280px_1fr]">
                 {/* Avatar */}
                 <section className="rounded-2xl border border-white/[0.08] bg-[#11161f]/90 p-6">
                     <h2 className="text-sm font-semibold text-white">Profile photo</h2>
@@ -354,7 +354,7 @@ export default function Profile() {
             </div>
 
             {user?.role !== 'admin' && (
-                <div className="mt-8 grid max-w-4xl items-start gap-6 lg:grid-cols-2">
+                <div className="mt-8 grid w-full max-w-none items-start gap-6 lg:grid-cols-2">
                     <section className="rounded-2xl border border-white/[0.08] bg-[#11161f]/90 p-6">
                         <h2 className="text-sm font-semibold text-white">Change password</h2>
                         <p className="mt-1 text-xs text-slate-500">
@@ -462,7 +462,7 @@ export default function Profile() {
             )}
 
             {user?.role !== 'admin' && (
-                <div className="mt-8 grid max-w-4xl items-start gap-6 lg:grid-cols-[1fr_320px]">
+                <div className="mt-8 grid w-full max-w-none items-start gap-6 lg:grid-cols-[1fr_320px]">
                     <section className="rounded-2xl border border-white/[0.08] bg-[#11161f]/90 p-6">
                         <p className="text-xs font-medium uppercase tracking-[0.14em] text-slate-500">
                             Quick selection

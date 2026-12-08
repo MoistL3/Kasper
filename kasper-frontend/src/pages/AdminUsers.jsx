@@ -84,7 +84,7 @@ export default function AdminUsers() {
             </div>
 
             {cards && (
-                <div className="mb-6 grid max-w-5xl grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+                <div className="mb-6 grid w-full max-w-none grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
                     {cards.map(([label, value]) => (
                         <div key={label} className="rounded-xl border border-white/[0.08] bg-[#11161f]/90 p-4">
                             <p className="text-xs text-slate-500">{label}</p>
@@ -94,7 +94,7 @@ export default function AdminUsers() {
                 </div>
             )}
 
-            <div className="mb-4 flex max-w-5xl flex-wrap items-center justify-between gap-3">
+            <div className="mb-4 flex w-full max-w-none flex-wrap items-center justify-between gap-3">
                 <p className="text-sm text-slate-500">{data ? `${data.total} user${data.total === 1 ? '' : 's'}` : ''}</p>
                 <SearchInput
                     value={query}
@@ -106,7 +106,7 @@ export default function AdminUsers() {
             </div>
 
             {error && (
-                <div className="mb-4 max-w-5xl">
+                <div className="mb-4 w-full max-w-none">
                     <Alert message={error} />
                 </div>
             )}
@@ -119,7 +119,7 @@ export default function AdminUsers() {
 
             {data && (
                 <>
-                    <section className="max-w-5xl overflow-hidden rounded-2xl border border-white/[0.08] bg-[#11161f]/90">
+                    <section className="w-full max-w-none overflow-hidden rounded-2xl border border-white/[0.08] bg-[#11161f]/90">
                         {data.users.length === 0 ? (
                             <p className="px-6 py-12 text-center text-sm text-slate-500">No users found.</p>
                         ) : (
@@ -158,7 +158,7 @@ export default function AdminUsers() {
                     </section>
 
                     {data.pages > 1 && (
-                        <div className="mt-4 flex max-w-5xl items-center justify-between text-xs text-slate-400">
+                        <div className="mt-4 flex w-full max-w-none items-center justify-between text-xs text-slate-400">
                             <button
                                 type="button"
                                 disabled={data.page <= 1}

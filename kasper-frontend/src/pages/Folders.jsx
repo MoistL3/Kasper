@@ -97,7 +97,7 @@ export default function Folders() {
                             type="button"
                             onClick={loadMoreFolders}
                             disabled={loadingMoreFolders}
-                            className="mt-4 h-10 w-full max-w-5xl rounded-lg border border-white/[0.09] text-xs font-medium text-slate-400 transition hover:bg-white/[0.04] hover:text-white disabled:opacity-60"
+                            className="mt-4 h-10 w-full max-w-none rounded-lg border border-white/[0.09] text-xs font-medium text-slate-400 transition hover:bg-white/[0.04] hover:text-white disabled:opacity-60"
                         >
                             {loadingMoreFolders ? 'Loading...' : 'Load more folders'}
                         </button>
@@ -233,7 +233,7 @@ export default function Folders() {
         <AppLayout action={<NewMenu items={newItems} />}>
             {/* flex-1 so right-clicking the empty space below the list also works */}
             <div className="flex flex-1 flex-col" onContextMenu={handleBackgroundContextMenu}>
-                <div className="mb-6 flex max-w-5xl flex-wrap items-end justify-between gap-4">
+                <div className="mb-6 flex w-full max-w-none flex-wrap items-end justify-between gap-4">
                     <div className="min-w-0">
                         <p className="text-xs font-medium uppercase tracking-[0.14em] text-slate-600">
                             Library
@@ -260,13 +260,13 @@ export default function Folders() {
                 </div>
 
                 {feedback && (
-                    <div className="mb-6 max-w-5xl">
+                    <div className="mb-6 w-full max-w-none">
                         <Notice type={feedback.type} message={feedback.message} />
                     </div>
                 )}
 
                 {folders.length === 0 ? (
-                    <section className="flex max-w-5xl flex-col items-center rounded-2xl border border-dashed border-white/10 px-6 py-14 text-center">
+                    <section className="flex w-full max-w-none flex-col items-center rounded-2xl border border-dashed border-white/10 px-6 py-14 text-center">
                         <div className="flex size-12 items-center justify-center rounded-xl border border-violet-400/20 bg-violet-500/10 text-violet-300">
                             <Icon name="folder" className="size-6" />
                         </div>
@@ -284,7 +284,7 @@ export default function Folders() {
                         </button>
                     </section>
                 ) : visibleFolders.length === 0 ? (
-                    <section className="flex max-w-5xl flex-col items-center rounded-2xl border border-dashed border-white/10 px-6 py-14 text-center">
+                    <section className="flex w-full max-w-none flex-col items-center rounded-2xl border border-dashed border-white/10 px-6 py-14 text-center">
                         <div className="flex size-12 items-center justify-center rounded-xl border border-violet-400/20 bg-violet-500/10 text-violet-300">
                             <Icon name="folder" className="size-6" />
                         </div>
@@ -301,7 +301,7 @@ export default function Folders() {
                         </button>
                     </section>
                 ) : (
-                    <ul className="grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <ul className="grid w-full max-w-none gap-4 sm:grid-cols-2 lg:grid-cols-3">
                         {visibleFolders.map((folder) => {
                             const busy = Boolean(busyIds[folder.id]);
                             const count = fileCountOf(folder);

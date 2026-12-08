@@ -287,7 +287,7 @@ function Detail({ id }) {
 
                     return (
                         <>
-                            <div className="mb-6 flex max-w-5xl flex-wrap items-center gap-4">
+                            <div className="mb-6 flex w-full max-w-none flex-wrap items-center gap-4">
                                 <Avatar src={detail.profile.avatarUrl} name={user.name} className="size-14" textClassName="text-lg" />
                                 <div className="min-w-0 flex-1">
                                     <h1 className="truncate text-2xl font-semibold tracking-[-0.035em] text-white">{user.name}</h1>
@@ -314,12 +314,12 @@ function Detail({ id }) {
                             </div>
 
                             {actionError && (
-                                <div className="mb-4 max-w-5xl">
+                                <div className="mb-4 w-full max-w-none">
                                     <Alert message={actionError} />
                                 </div>
                             )}
 
-                            <div role="tablist" className="mb-6 flex max-w-5xl gap-1 overflow-x-auto border-b border-white/[0.07]">
+                            <div role="tablist" className="mb-6 flex w-full max-w-none gap-1 overflow-x-auto border-b border-white/[0.07]">
                                 {TABS.map(([key, label]) => (
                                     <button
                                         key={key}
@@ -338,7 +338,7 @@ function Detail({ id }) {
                                 ))}
                             </div>
 
-                            <div className="max-w-5xl">
+                            <div className="w-full max-w-none">
                                 {tab === 'overview' && <Overview detail={{ ...detail, user }} />}
                                 {tab === 'folders' && <FoldersTab userId={id} />}
                                 {tab === 'tasks' && <TasksTab userId={id} />}

@@ -104,7 +104,7 @@ export default function GpaCalculator() {
                 </p>
             </div>
 
-            <div className="grid max-w-5xl items-start gap-6 lg:grid-cols-[1fr_320px]">
+            <div className="grid w-full max-w-none items-start gap-6 lg:grid-cols-[1fr_320px]">
                 {/* ---------- Left: inputs ---------- */}
                 <div className="min-w-0 space-y-6">
                     <section className="rounded-2xl border border-white/[0.08] bg-[#11161f]/90 p-6">

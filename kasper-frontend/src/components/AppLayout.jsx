@@ -92,9 +92,9 @@ export default function AppLayout({ children, action = null }) {
     };
 
     return (
-        <main className="min-h-screen bg-[#0c1017] text-slate-200">
+        <main className="min-h-screen w-full max-w-none overflow-x-clip bg-[#0c1017] text-slate-200">
             <header className="sticky top-0 z-20 border-b border-white/[0.07] bg-[#0c1017]/90 backdrop-blur">
-                <div className="mx-auto flex h-[72px] w-full max-w-7xl items-center justify-between px-5 sm:px-7">
+                <div className="flex h-[72px] w-full max-w-none items-center justify-between px-5 sm:px-6 lg:px-8">
                     <Logo />
 
                     <div className="flex min-w-0 items-center gap-4">
@@ -123,7 +123,7 @@ export default function AppLayout({ children, action = null }) {
                 </div>
             </header>
 
-            <div className="mx-auto flex w-full max-w-7xl">
+            <div className="flex w-full max-w-none">
                 <aside className="sticky top-[72px] hidden h-[calc(100vh-72px)] w-60 shrink-0 border-r border-white/[0.07] p-4 md:block">
                     {action && <div className="mb-4">{action}</div>}
                     <nav aria-label="Main" className="space-y-1">
@@ -131,20 +131,20 @@ export default function AppLayout({ children, action = null }) {
                     </nav>
                 </aside>
 
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 w-full flex-1 overflow-x-hidden">
                     {action && (
-                        <div className="px-5 pt-4 md:hidden">
+                        <div className="px-5 pt-4 sm:px-6 md:hidden">
                             <div className="w-40">{action}</div>
                         </div>
                     )}
                     <nav
                         aria-label="Main"
-                        className="flex gap-1 overflow-x-auto border-b border-white/[0.07] px-5 py-2 md:hidden"
+                        className="flex gap-1 overflow-x-auto border-b border-white/[0.07] px-5 py-2 sm:px-6 md:hidden"
                     >
                         {navItems.map((item) => <NavItem key={item.to} {...item} compact />)}
                     </nav>
 
-                    <div className="flex min-h-[calc(100vh-72px)] flex-col px-5 py-8 sm:px-7 lg:py-10">
+                    <div className="flex min-h-[calc(100vh-72px)] w-full flex-col px-5 py-8 sm:px-6 lg:px-8 lg:py-10">
                         {children}
                     </div>
                 </div>

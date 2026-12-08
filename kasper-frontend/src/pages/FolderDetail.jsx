@@ -248,7 +248,7 @@ function trackFileActivity(file) {
         <AppLayout action={<NewMenu items={newItems} />}>
             {/* flex-1 so right-clicking the empty space below the list also works */}
             <div className="flex flex-1 flex-col" onContextMenu={handleBackgroundContextMenu}>
-                <div className="mb-6 flex max-w-5xl flex-wrap items-end justify-between gap-4">
+                <div className="mb-6 flex w-full max-w-none flex-wrap items-end justify-between gap-4">
                     <div className="min-w-0">
                         <h1 className="flex min-w-0 flex-wrap items-center gap-2 text-2xl font-semibold tracking-[-0.035em] text-white">
                             <Link to="/folders" className="text-slate-500 transition hover:text-white">
@@ -305,7 +305,7 @@ function trackFileActivity(file) {
                 {uploading && progress && (
                     <div
                         role="status"
-                        className="mb-6 flex max-w-5xl items-center gap-3 rounded-lg border border-violet-500/20 bg-violet-500/[0.08] px-3.5 py-3 text-[13px] text-violet-200"
+                        className="mb-6 flex w-full items-center gap-3 rounded-lg border border-violet-500/20 bg-violet-500/[0.08] px-3.5 py-3 text-[13px] text-violet-200"
                     >
                         <div className="size-4 animate-spin rounded-full border-2 border-violet-300 border-t-transparent" />
                         <div className="min-w-0 flex-1">
@@ -324,7 +324,7 @@ function trackFileActivity(file) {
                 )}
 
                 {feedback && (
-                    <div className="mb-6 max-w-5xl">
+                    <div className="mb-6 w-full max-w-none">
                         <Notice type={feedback.type} message={feedback.message} />
                     </div>
                 )}
@@ -339,7 +339,7 @@ function trackFileActivity(file) {
                 />
 
                 {files.length === 0 ? (
-                    <section className="flex max-w-5xl flex-col items-center rounded-2xl border border-dashed border-white/10 px-6 py-14 text-center">
+                    <section className="flex w-full max-w-none flex-col items-center rounded-2xl border border-dashed border-white/10 px-6 py-14 text-center">
                         <div className="flex size-12 items-center justify-center rounded-xl border border-violet-400/20 bg-violet-500/10 text-violet-300">
                             <Icon name="file" className="size-6" />
                         </div>
@@ -350,7 +350,7 @@ function trackFileActivity(file) {
                         </p>
                     </section>
                 ) : visibleFiles.length === 0 ? (
-                    <section className="flex max-w-5xl flex-col items-center rounded-2xl border border-dashed border-white/10 px-6 py-14 text-center">
+                    <section className="flex w-full max-w-none flex-col items-center rounded-2xl border border-dashed border-white/10 px-6 py-14 text-center">
                         <div className="flex size-12 items-center justify-center rounded-xl border border-violet-400/20 bg-violet-500/10 text-violet-300">
                             <Icon name="file" className="size-6" />
                         </div>
@@ -367,7 +367,7 @@ function trackFileActivity(file) {
                         </button>
                     </section>
                 ) : (
-                    <section className="max-w-5xl overflow-hidden rounded-2xl border border-white/[0.08] bg-[#11161f]/90">
+                    <section className="w-full max-w-none overflow-hidden rounded-2xl border border-white/[0.08] bg-[#11161f]/90">
                         <div className="hidden items-center gap-3 border-b border-white/[0.08] px-4 py-3 text-xs font-medium text-slate-500 sm:grid sm:grid-cols-[minmax(0,1fr)_90px_130px_40px]">
                             <span>Name</span>
                             <span>Size</span>

@@ -9,7 +9,7 @@ export default function ComingSoon({ title, icon, description }) {
                 <h1 className="mt-2 text-2xl font-semibold tracking-[-0.035em] text-white">{title}</h1>
             </div>
 
-            <section className="flex max-w-4xl flex-col items-center rounded-2xl border border-dashed border-white/10 px-6 py-16 text-center">
+            <section className="flex w-full max-w-none flex-col items-center rounded-2xl border border-dashed border-white/10 px-6 py-16 text-center">
                 <div className="flex size-12 items-center justify-center rounded-xl border border-violet-400/20 bg-violet-500/10 text-violet-300">
                     <Icon name={icon} className="size-6" />
                 </div>

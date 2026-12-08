@@ -222,12 +222,12 @@ export default function Tasks() {
             </div>
 
             {error && (
-                <div className="mb-6 max-w-4xl">
+                <div className="mb-6 w-full max-w-none">
                     <Alert message={error} />
                 </div>
             )}
 
-            <div className="max-w-4xl space-y-6">
+            <div className="w-full max-w-none space-y-6">
                 {/* Add task */}
                 <section className="rounded-2xl border border-white/[0.08] bg-[#11161f]/90 p-6">
                     <h2 className="text-sm font-semibold text-white">New task</h2>

@@ -335,7 +335,7 @@ export default function MathAssistant() {
 
     return (
         <AppLayout>
-            <div className="mb-6 flex max-w-4xl flex-wrap items-end justify-between gap-4">
+            <div className="mb-6 flex w-full max-w-none flex-wrap items-end justify-between gap-4">
                 <div>
                     <p className="text-xs font-medium uppercase tracking-[0.14em] text-slate-600">Planner</p>
                     <h1 className="mt-2 text-2xl font-semibold tracking-[-0.035em] text-white">
@@ -385,7 +385,7 @@ export default function MathAssistant() {
                 </div>
             </div>
 
-            <div className="flex w-full max-w-4xl flex-1 flex-col">
+            <div className="flex w-full max-w-none flex-1 flex-col">
                 <div role="log" aria-live="polite" className="flex-1 space-y-5 pb-6">
                     {(loadingHistory || loadingConversation) && (
                         <p className="py-8 text-center text-sm text-slate-500">Loading saved conversation...</p>

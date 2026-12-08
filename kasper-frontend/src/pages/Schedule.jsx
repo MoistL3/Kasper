@@ -144,12 +144,12 @@ export default function Schedule() {
             </div>
 
             {feedback && (
-                <div className="mb-6 max-w-4xl">
+                <div className="mb-6 w-full max-w-none">
                     <Notice type={feedback.type} message={feedback.message} />
                 </div>
             )}
 
-            <div className="max-w-4xl space-y-6">
+            <div className="w-full max-w-none space-y-6">
                 {/* Schedule image */}
                 <section className="rounded-2xl border border-white/[0.08] bg-[#11161f]/90 p-6">
                     <div className="flex flex-wrap items-start justify-between gap-3">
