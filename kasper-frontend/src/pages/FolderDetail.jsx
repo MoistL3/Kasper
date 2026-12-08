@@ -11,12 +11,12 @@ import * as foldersApi from '../api/folders';
 import { filterByName } from '../utils/search';
 import { recordRecentActivity } from '../api/recent';
 
-const MAX_FILE_SIZE = 20 * 1024 * 1024; // keep in sync with the backend limit
+const MAX_FILE_SIZE = 100 * 1024 * 1024; // keep in sync with the backend limit
 const ACCEPT = '.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.png,.jpg,.jpeg,.webp';
 const ROW_GRID =
     'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 sm:grid-cols-[minmax(0,1fr)_90px_130px_40px]';
 
-const errorMessage = (err, fallback) => err.response?.data?.message || fallback;
+const errorMessage = (err, fallback) => err.response?.data?.message || err.message || fallback;
 
 const formatSize = (bytes) => {
     if (bytes < 1024) return `${bytes} B`;
@@ -141,17 +141,23 @@ export default function FolderDetail() {
         const failures = [];
         let uploaded = 0;
 
-        // One by one: keeps memory low on the server and gives a clear error per file
+        // Upload sequentially to make per-file progress and errors clear.
         for (const [index, file] of selected.entries()) {
-            setProgress({ current: index + 1, total: selected.length });
+            setProgress({ current: index + 1, total: selected.length, percent: 0 });
 
             if (file.size > MAX_FILE_SIZE) {
-                failures.push(`${file.name}: larger than 20MB`);
+                failures.push(`${file.name}: larger than 100MB`);
                 continue;
             }
             try {
-                const created = await foldersApi.uploadFile(id, file);
-                setData((prev) => ({ ...prev, files: [created, ...prev.files] }));
+                const result = await foldersApi.uploadFile(id, file, (percent) =>
+                    setProgress({ current: index + 1, total: selected.length, percent })
+                );
+                setData((prev) => ({
+                    ...prev,
+                    files: [result.file, ...prev.files],
+                    storage: result.storage,
+                }));
                 uploaded += 1;
             } catch (err) {
                 failures.push(`${file.name}: ${errorMessage(err, 'upload failed')}`);
@@ -179,7 +185,16 @@ export default function FolderDetail() {
         setBusyIds((prev) => ({ ...prev, [file.id]: true }));
         try {
             await foldersApi.deleteFile(id, file.id);
-            setData((prev) => ({ ...prev, files: prev.files.filter((f) => f.id !== file.id) }));
+            setData((prev) => ({
+                ...prev,
+                files: prev.files.filter((f) => f.id !== file.id),
+                storage: prev.storage
+                    ? {
+                          ...prev.storage,
+                          usedStorage: Math.max(0, prev.storage.usedStorage - file.size),
+                      }
+                    : prev.storage,
+            }));
         } catch (err) {
             setFeedback({ type: 'error', message: errorMessage(err, 'Could not delete the file.') });
         } finally {
@@ -247,6 +262,33 @@ function trackFileActivity(file) {
                                 ? `${visibleFiles.length} of ${files.length} file${files.length === 1 ? '' : 's'}`
                                 : `${files.length} file${files.length === 1 ? '' : 's'}`}
                         </p>
+                        {data.storage && (
+                            <div className="mt-3 max-w-xs">
+                                <div className="flex justify-between text-xs text-slate-500">
+                                    <span>Storage used</span>
+                                    <span>
+                                        {formatSize(data.storage.usedStorage)} / {formatSize(data.storage.storageLimit)}
+                                    </span>
+                                </div>
+                                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
+                                    <div
+                                        className="h-full rounded-full bg-violet-500"
+                                        style={{
+                                            width: `${
+                                                data.storage.storageLimit > 0
+                                                    ? Math.min(
+                                                          100,
+                                                          (data.storage.usedStorage /
+                                                              data.storage.storageLimit) *
+                                                              100
+                                                      )
+                                                    : 0
+                                            }%`,
+                                        }}
+                                    />
+                                </div>
+                            </div>
+                        )}
                     </div>
 
                     {files.length > 0 && (
@@ -266,7 +308,18 @@ function trackFileActivity(file) {
                         className="mb-6 flex max-w-5xl items-center gap-3 rounded-lg border border-violet-500/20 bg-violet-500/[0.08] px-3.5 py-3 text-[13px] text-violet-200"
                     >
                         <div className="size-4 animate-spin rounded-full border-2 border-violet-300 border-t-transparent" />
-                        Uploading {progress.current} of {progress.total}...
+                        <div className="min-w-0 flex-1">
+                            <div className="flex justify-between gap-3">
+                                <span>Uploading {progress.current} of {progress.total}...</span>
+                                <span>{progress.percent}%</span>
+                            </div>
+                            <div className="mt-2 h-1 overflow-hidden rounded-full bg-violet-950">
+                                <div
+                                    className="h-full rounded-full bg-violet-300 transition-[width]"
+                                    style={{ width: `${progress.percent}%` }}
+                                />
+                            </div>
+                        </div>
                     </div>
                 )}
 

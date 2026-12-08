@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const {
     PutObjectCommand,
+    HeadObjectCommand,
     DeleteObjectCommand,
     GetObjectCommand,
 } = require('@aws-sdk/client-s3');
@@ -28,19 +29,20 @@ const upload_schedule_image = (user_id, file) => upload_image('schedules', user_
 const upload_math_image = (user_id, conversation_id, file) =>
     upload_image(`math/${conversation_id}`, user_id, file);
 
-// Study files: key = folders/<userId>/<folderId>/<uuid>.<ext>
-const upload_folder_file = async (user_id, folder_id, { buffer, mimetype, ext }) => {
-    const key = `folders/${user_id}/${folder_id}/${crypto.randomUUID()}.${ext}`;
-    await s3.send(
+const get_folder_file_upload_url = (key, content_type, content_length, ttl_seconds = 300) =>
+    getSignedUrl(
+        s3,
         new PutObjectCommand({
             Bucket: getBucket(),
             Key: key,
-            Body: buffer,
-            ContentType: mimetype,
-        })
+            ContentType: content_type,
+            ContentLength: content_length,
+        }),
+        { expiresIn: ttl_seconds }
     );
-    return key;
-};
+
+const head_object = (key) =>
+    s3.send(new HeadObjectCommand({ Bucket: getBucket(), Key: key }));
 
 const delete_object = async (key) => {
     await s3.send(new DeleteObjectCommand({ Bucket: getBucket(), Key: key }));
@@ -75,7 +77,8 @@ module.exports = {
     upload_avatar,
     upload_schedule_image,
     upload_math_image,
-    upload_folder_file,
+    get_folder_file_upload_url,
+    head_object,
     delete_object,
     get_signed_url,
     get_file_url,

@@ -53,6 +53,9 @@
   - Lazy profile initialization (`1:1` relationship with User) supporting custom bios (up to 300 characters).
   - Avatar upload (`JPEG`, `PNG`, `WebP` up to `2MB`) validated via **magic-byte file signature inspection** rather than trusting client headers.
   - Private S3 bucket storage using **presigned GET URLs** (1-hour TTL) and atomic replacement/cleanup of old objects.
+- **Direct-to-S3 Folder Uploads:**
+  - Study files upload from the browser using short-lived S3 presigned PUT URLs, with no server-side file buffering.
+  - Per-file and per-user storage quotas are verified before presigning and again against the S3 object size at confirmation.
 - **Developer Experience & Quality Assurance:**
   - One-command local infrastructure (`MongoDB 7` + `LocalStack S3` with auto-initialized bucket) via Docker Compose.
   - Automated unit & integration test suite using **Jest**, **Supertest**, and **MongoDB Memory Server**.
@@ -133,6 +136,9 @@ docker compose up -d
 > **Note:** On startup, LocalStack automatically executes `localstack/init/1-create-bucket.sh` to create the `kasper-avatars` S3 bucket.
 > - MongoDB runs on `localhost:27018`
 > - LocalStack S3 runs on `localhost:4567`
+> - The local bucket permits browser uploads from `http://localhost:5173`.
+
+For production, configure the S3 bucket CORS policy to allow `PUT` from the exact frontend origin, with `Content-Type` allowed. Presigned URLs authorize the upload; CORS only enables the browser to send it.
 
 ### 2. Backend Setup
 

@@ -2,6 +2,8 @@ const mongoose = require('mongoose');
 const { COLLEGES } = require('../config/academic-data.js');
 const { is_admin_email } = require('../config/admin.js');
 
+const DEFAULT_STORAGE_LIMIT = 100 * 1024 * 1024;
+
 const userSchema = new mongoose.Schema(
     {
         name: {
@@ -54,6 +56,16 @@ const userSchema = new mongoose.Schema(
             type: Boolean,
             default: true,
         },
+        usedStorage: {
+            type: Number,
+            default: 0,
+            min: 0,
+        },
+        storageLimit: {
+            type: Number,
+            default: DEFAULT_STORAGE_LIMIT,
+            min: 0,
+        },
         lastLoginAt: {
             type: Date,
             default: null,
@@ -76,4 +88,4 @@ const userSchema = new mongoose.Schema(
 );
 
 const User = mongoose.model('User', userSchema);
-module.exports = { User };
+module.exports = { User, DEFAULT_STORAGE_LIMIT };

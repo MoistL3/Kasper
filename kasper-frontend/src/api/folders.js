@@ -25,11 +25,45 @@ export const getFolderFiles = async (id, page = 1, limit = 20) => {
     return res.data.data;
 };
 
-export const uploadFile = async (id, file) => {
-    const form = new FormData();
-    form.append('file', file); // must match folder_file_upload = upload.single('file')
-    const res = await api.post(`/folders/${id}/files`, form);
-    return res.data.data.file;
+const uploadToS3 = (url, file, contentType, onProgress) =>
+    new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('PUT', url);
+        xhr.setRequestHeader('Content-Type', contentType);
+        xhr.upload.onprogress = (event) => {
+            if (event.lengthComputable) {
+                onProgress?.(Math.round((event.loaded / event.total) * 100));
+            }
+        };
+        xhr.onload = () => {
+            if (xhr.status >= 200 && xhr.status < 300) {
+                resolve();
+            } else {
+                reject(new Error(`Storage upload failed (${xhr.status})`));
+            }
+        };
+        xhr.onerror = () => reject(new Error('Could not connect to file storage'));
+        xhr.onabort = () => reject(new Error('Upload was cancelled'));
+        xhr.send(file);
+    });
+
+export const uploadFile = async (id, file, onProgress) => {
+    const metadata = {
+        fileName: file.name,
+        fileType: file.type,
+        fileSize: file.size,
+        folderId: id,
+    };
+    const presignRes = await api.post('/folders/files/presign', metadata);
+    const { uploadUrl, s3Key, contentType } = presignRes.data.data;
+
+    await uploadToS3(uploadUrl, file, contentType, onProgress);
+
+    const confirmRes = await api.post('/folders/files/confirm', {
+        ...metadata,
+        s3Key,
+    });
+    return confirmRes.data.data;
 };
 
 export const deleteFile = async (id, fileId) => {

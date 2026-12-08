@@ -2,6 +2,38 @@ const { detect_image_type } = require('./image-type.js');
 
 const IMAGE_EXTENSIONS = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
+const STUDY_FILE_TYPES = {
+    pdf: ['application/pdf'],
+    doc: ['application/msword'],
+    docx: ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+    ppt: ['application/vnd.ms-powerpoint'],
+    pptx: ['application/vnd.openxmlformats-officedocument.presentationml.presentation'],
+    xls: ['application/vnd.ms-excel'],
+    xlsx: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+    txt: ['text/plain'],
+    md: ['text/markdown', 'text/plain'],
+    png: ['image/png'],
+    jpg: ['image/jpeg', 'image/jpg'],
+    jpeg: ['image/jpeg', 'image/jpg'],
+    webp: ['image/webp'],
+};
+
+const DEFAULT_FILE_TYPES = {
+    pdf: 'application/pdf',
+    doc: 'application/msword',
+    docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    ppt: 'application/vnd.ms-powerpoint',
+    pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    xls: 'application/vnd.ms-excel',
+    xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    txt: 'text/plain',
+    md: 'text/markdown',
+    png: 'image/png',
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    webp: 'image/webp',
+};
+
 // docx / pptx / xlsx are ZIP containers, so the extension decides which one it is
 const ZIP_TYPES = {
     docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -22,6 +54,21 @@ const TEXT_EXTENSIONS = ['txt', 'md'];
 const get_extension = (filename) => {
     const dot = filename.lastIndexOf('.');
     return dot === -1 ? '' : filename.slice(dot + 1).toLowerCase();
+};
+
+const get_study_file_type = (filename, file_type) => {
+    const ext = get_extension(filename);
+    if (!Object.hasOwn(STUDY_FILE_TYPES, ext)) return null;
+    if (typeof file_type !== 'string') return null;
+
+    const normalized_type = file_type.split(';', 1)[0].trim().toLowerCase();
+    const allowed_types = STUDY_FILE_TYPES[ext];
+    if (normalized_type && !allowed_types.includes(normalized_type)) return null;
+
+    return {
+        ext: ['jpeg', 'jpg'].includes(ext) ? 'jpg' : ext,
+        mimetype: normalized_type || DEFAULT_FILE_TYPES[ext],
+    };
 };
 
 // Returns { mimetype, ext } or null. Never trusts the MIME type sent by the client.
@@ -55,4 +102,4 @@ const detect_study_file = (buffer, filename = '') => {
     return null;
 };
 
-module.exports = { detect_study_file };
+module.exports = { detect_study_file, get_study_file_type };

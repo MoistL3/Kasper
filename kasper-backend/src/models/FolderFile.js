@@ -21,6 +21,7 @@ const folderFileSchema = new mongoose.Schema(
 );
 
 folderFileSchema.index({ folder: 1, createdAt: -1 });
+folderFileSchema.index({ key: 1 }, { unique: true });
 
 const FolderFile = mongoose.model('FolderFile', folderFileSchema);
 module.exports = { FolderFile };

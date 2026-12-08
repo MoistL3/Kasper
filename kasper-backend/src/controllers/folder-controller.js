@@ -45,10 +45,19 @@ const list_folder_files = async (req, res, next) => {
     }
 };
 
-const upload_folder_file = async (req, res, next) => {
+const presign_folder_file = async (req, res, next) => {
     try {
-        const file = await folder_service.upload_file(req.user._id, req.params.id, req.file);
-        res.status(201).json({ status: 'success', data: { file } });
+        const result = await folder_service.presign_file(req.user._id, req.body);
+        res.status(200).json({ status: 'success', data: result });
+    } catch (error) {
+        next(error);
+    }
+};
+
+const confirm_folder_file = async (req, res, next) => {
+    try {
+        const result = await folder_service.confirm_file(req.user._id, req.body);
+        res.status(201).json({ status: 'success', data: result });
     } catch (error) {
         next(error);
     }
@@ -69,6 +78,7 @@ module.exports = {
     rename_my_folder,
     delete_my_folder,
     list_folder_files,
-    upload_folder_file,
+    presign_folder_file,
+    confirm_folder_file,
     delete_folder_file,
 };
