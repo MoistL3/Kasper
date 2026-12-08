@@ -77,11 +77,14 @@ export default function Register() {
 
         setSubmitting(true);
         try {
-            const registeredEmail = await register(
-                isAdmin
-                    ? { name: trimmedName, email: email.trim(), password }
-                    : { name: trimmedName, email: email.trim(), password, college, department, accountType }
-            );
+            const registration = {
+                name: trimmedName,
+                email: email.trim(),
+                password,
+                accountType,
+                ...(isAdmin ? {} : { college, department }),
+            };
+            const registeredEmail = await register(registration);
             navigate('/verify-email', { state: { email: registeredEmail }, replace: true });
         } catch (err) {
             setError(

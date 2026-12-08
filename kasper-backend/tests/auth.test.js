@@ -23,7 +23,10 @@ const creds = {
 
 const INVALID_CODE_MESSAGE = 'Invalid or expired verification code';
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+    jest.clearAllMocks();
+    delete process.env.ADMIN_EMAILS;
+});
 
 const register = (body = creds) =>
     request(app).post('/api/auth/register').send(body);
@@ -93,8 +96,43 @@ describe('POST /api/auth/register', () => {
         expect(user.name).toBe('Ahmed Maher');
     });
 
-    it('ignores role escalation attempts (role: admin / lead) in request body', async () => {
-        const res = await register({ ...creds, role: 'admin' });
+    it('registers an allow-listed admin without college or department', async () => {
+        const admin_email = 'admin@kasper.dev';
+        process.env.ADMIN_EMAILS = ` ${admin_email.toUpperCase()} `;
+        const res = await register({
+            name: 'Kasper Admin',
+            email: admin_email,
+            password: creds.password,
+            accountType: 'admin',
+        });
+
+        expect(res.status).toBe(201);
+        const user = await User.findOne({ email: admin_email });
+        expect(user.role).toBe('admin');
+        expect(user.college).toBeUndefined();
+        expect(user.department).toBeUndefined();
+
+        const verified = await verify(admin_email, last_code());
+        expect(verified.status).toBe(200);
+        expect(verified.body.data.user.role).toBe('admin');
+    });
+
+    it.each([
+        ['role field', { role: 'admin' }],
+        ['account type', { accountType: 'admin' }],
+        ['missing student fields', { college: undefined, department: undefined }],
+    ])('rejects an unauthorized admin registration via %s', async (_label, fields) => {
+        const email = `unauthorized-${_label.replaceAll(' ', '-')}@kasper.dev`;
+        const body = { ...creds, email, ...fields };
+        const res = await register(body);
+
+        expect(res.status).toBe(403);
+        expect(res.body.message).toBe('This email is not authorized as an admin email.');
+        expect(await User.findOne({ email })).toBeNull();
+    });
+
+    it('ignores non-admin role escalation attempts in the request body', async () => {
+        const res = await register({ ...creds, role: 'lead' });
 
         expect(res.status).toBe(201);
         const user = await User.findOne({ email: creds.email });

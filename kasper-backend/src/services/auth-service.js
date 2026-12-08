@@ -104,8 +104,15 @@ const issue_verification_code = async (user) => {
 
 // ---------- Auth flows ----------
 
-const register_user = async ({ name, email, password, college, department } = {}) => {
-    // The request cannot assign roles; verified allow-listed emails are promoted separately.
+const register_user = async ({
+    name,
+    email,
+    password,
+    college,
+    department,
+    accountType,
+    role,
+} = {}) => {
     if (!name || !email || !password) {
         throw new BadRequestError('Please provide name, email and password');
     }
@@ -119,20 +126,35 @@ const register_user = async ({ name, email, password, college, department } = {}
     ) {
         throw new BadRequestError('college and department must be strings');
     }
+    if (
+        (accountType !== undefined && typeof accountType !== 'string') ||
+        (role !== undefined && typeof role !== 'string')
+    ) {
+        throw new BadRequestError('accountType and role must be strings');
+    }
     // Validate the PLAIN password here: the schema's minlength only ever sees the 60-char hash
     if (password.length < 8 || password.length > 72) {
         throw new BadRequestError('Password must be between 8 and 72 characters');
     }
     const normalized_email = email.trim().toLowerCase();
     const is_admin_registration = is_admin_email(normalized_email);
-    if (!is_admin_registration && (!college || !department)) {
-        throw new BadRequestError('Please provide college and department');
+    const requests_admin =
+        [accountType, role].some((value) => value?.trim().toLowerCase() === 'admin');
+    if (requests_admin && !is_admin_registration) {
+        throw new ForbiddenError('This email is not authorized as an admin email.');
     }
-    if ((college && !department) || (!college && department)) {
-        throw new BadRequestError('Please provide both college and department');
-    }
-    // الفرونت dropdown مش حماية: لازم الزوج كلية/قسم يتأكد منه هنا
-    if (college && !is_valid_pair(college, department)) {
+    if (!is_admin_registration) {
+        if (!college && !department) {
+            throw new ForbiddenError('This email is not authorized as an admin email.');
+        }
+        if (!college || !department) {
+            throw new BadRequestError('Please provide both college and department');
+        }
+        // الفرونت dropdown مش حماية: لازم الزوج كلية/قسم يتأكد منه هنا
+        if (!is_valid_pair(college, department)) {
+            throw new BadRequestError('Invalid college or department');
+        }
+    } else if (college && department && !is_valid_pair(college, department)) {
         throw new BadRequestError('Invalid college or department');
     }
 
@@ -153,16 +175,18 @@ const register_user = async ({ name, email, password, college, department } = {}
         // حساب لسه مش متأكد: نكتب البيانات الجديدة فوقه بدل ما نقفل الإيميل على صاحبه الحقيقي
         user.name = name;
         user.password = hashed_password;
-        user.college = college;
-        user.department = department;
+        user.role = is_admin_registration ? 'admin' : 'student';
+        user.college = is_admin_registration ? undefined : college;
+        user.department = is_admin_registration ? undefined : department;
         await user.save();
     } else {
         user = await User.create({
             name,
             email: normalized_email,
             password: hashed_password,
-            college,
-            department,
+            role: is_admin_registration ? 'admin' : 'student',
+            college: is_admin_registration ? undefined : college,
+            department: is_admin_registration ? undefined : department,
         });
     }
 

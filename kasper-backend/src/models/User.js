@@ -1,6 +1,5 @@
 const mongoose = require('mongoose');
 const { COLLEGES } = require('../config/academic-data.js');
-const { is_admin_email } = require('../config/admin.js');
 
 const DEFAULT_STORAGE_LIMIT = 100 * 1024 * 1024;
 
@@ -34,12 +33,12 @@ const userSchema = new mongoose.Schema(
         },
         college: {
             type: String,
-            required: [function () { return !is_admin_email(this.email); }, 'College is required'],
+            required: [function () { return this.role !== 'admin'; }, 'College is required'],
             enum: { values: COLLEGES, message: 'Invalid college' },
         },
         department: {
             type: String,
-            required: [function () { return !is_admin_email(this.email); }, 'Department is required'],
+            required: [function () { return this.role !== 'admin'; }, 'Department is required'],
             // مفيش enum هنا: القسم بيعتمد على الكلية، فالتحقق من الزوج بيتم في auth-service
         },
         isEmailVerified: {

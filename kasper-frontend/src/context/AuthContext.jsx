@@ -83,8 +83,15 @@ export function AuthProvider({ children }) {
     };
 
     // Registration does not create a session; the user signs in after email verification.
-    const register = async ({ name, email, password, college, department }) => {
-        const res = await api.post('/auth/register', { name, email, password, college, department });
+    const register = async ({ name, email, password, college, department, accountType }) => {
+        const res = await api.post('/auth/register', {
+            name,
+            email,
+            password,
+            college,
+            department,
+            accountType,
+        });
         return res.data.data.email;
     };
 
