@@ -52,6 +52,12 @@ export function ProfileProvider({ children }) {
         return updated;
     }, []);
 
+    const saveAcademicGpa = useCallback(async (academicGpa) => {
+        const updated = await profileApi.updateMyProfile({ academicGpa });
+        setProfile(updated);
+        return updated;
+    }, []);
+
     const uploadAvatar = useCallback(async (file) => {
         const updated = await profileApi.uploadAvatar(file);
         setProfile(updated);
@@ -65,8 +71,8 @@ export function ProfileProvider({ children }) {
     }, []);
 
     const value = useMemo(
-        () => ({ profile, loading, error, refresh, saveBio, uploadAvatar, removeAvatar }),
-        [profile, loading, error, refresh, saveBio, uploadAvatar, removeAvatar]
+        () => ({ profile, loading, error, refresh, saveBio, saveAcademicGpa, uploadAvatar, removeAvatar }),
+        [profile, loading, error, refresh, saveBio, saveAcademicGpa, uploadAvatar, removeAvatar]
     );
 
     return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;

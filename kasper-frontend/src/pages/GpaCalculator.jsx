@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import AppLayout from '../components/AppLayout';
 import { Alert, Icon } from '../components/UI';
 import { DEFAULT_SYSTEM, GPA_SYSTEMS } from '../config/gpa-scales';
+import { useProfile } from '../context/profile-context';
 import {
     MAX_CREDITS_PER_COURSE,
     MAX_MARK,
@@ -38,11 +39,25 @@ const formatPointsRange = (band) =>
         : `${band.from.toFixed(1)} – ${band.to.toFixed(1)}`;
 
 export default function GpaCalculator() {
+    const { profile, loading: profileLoading, saveAcademicGpa } = useProfile();
     const [systemKey, setSystemKey] = useState(DEFAULT_SYSTEM);
     const [courses, setCourses] = useState(() => Array.from({ length: INITIAL_ROWS }, createCourse));
     const [useCumulative, setUseCumulative] = useState(false);
     const [previousGpa, setPreviousGpa] = useState('');
     const [previousCredits, setPreviousCredits] = useState('');
+    const [gpaSaveState, setGpaSaveState] = useState({ status: 'idle', message: '' });
+    const [gpaLoaded, setGpaLoaded] = useState(false);
+
+    useEffect(() => {
+        if (profileLoading || gpaLoaded || !profile) return;
+        if (profile.academicGpa) {
+            setSystemKey(profile.academicGpa.system);
+            setPreviousGpa(String(profile.academicGpa.gpa));
+            setPreviousCredits(String(profile.academicGpa.credits));
+            setUseCumulative(true);
+        }
+        setGpaLoaded(true);
+    }, [profile, profileLoading, gpaLoaded]);
 
     const system = GPA_SYSTEMS[systemKey];
 
@@ -90,6 +105,25 @@ export default function GpaCalculator() {
         // Marks are system-independent, so they stay. A previous GPA from the other system is meaningless.
         setSystemKey(key);
         setPreviousGpa('');
+        setGpaSaveState({ status: 'idle', message: '' });
+    }
+
+    async function saveGpa() {
+        if (cumulative?.status === 'invalid' || cumulative?.status === 'empty') return;
+        setGpaSaveState({ status: 'saving', message: '' });
+        try {
+            await saveAcademicGpa({
+                gpa: Number(previousGpa),
+                credits: Number(previousCredits),
+                system: systemKey,
+            });
+            setGpaSaveState({ status: 'saved', message: 'Your GPA was saved to your profile.' });
+        } catch (error) {
+            setGpaSaveState({
+                status: 'error',
+                message: error.response?.data?.message || 'Could not save your GPA. Please try again.',
+            });
+        }
     }
 
     return (
@@ -315,6 +349,29 @@ export default function GpaCalculator() {
                                 <Alert message={cumulative.message} />
                             </div>
                         )}
+
+                        <div className="mt-5 flex flex-wrap items-center gap-3">
+                            <button
+                                type="button"
+                                onClick={saveGpa}
+                                disabled={profileLoading || gpaSaveState.status === 'saving' || cumulative?.status === 'invalid' || cumulative?.status === 'empty'}
+                                className="h-10 rounded-lg bg-violet-500 px-4 text-xs font-semibold text-white transition hover:bg-violet-400 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                {gpaSaveState.status === 'saving'
+                                    ? 'Saving…'
+                                    : profile?.academicGpa
+                                      ? 'Save GPA changes'
+                                      : 'Save GPA'}
+                            </button>
+                            {gpaSaveState.message && (
+                                <p className={`text-xs ${gpaSaveState.status === 'error' ? 'text-red-300' : 'text-emerald-300'}`} role="status">
+                                    {gpaSaveState.message}
+                                </p>
+                            )}
+                            {!profile?.academicGpa && !gpaSaveState.message && (
+                                <p className="text-xs text-slate-500">Save your GPA and credit hours to reuse them later.</p>
+                            )}
+                        </div>
                     </section>
 
                     <details className="rounded-2xl border border-white/[0.08] bg-[#11161f]/90 p-6">

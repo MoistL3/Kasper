@@ -22,6 +22,7 @@ const to_public_profile = async (profile) => ({
     id: profile._id,
     user: profile.user,
     bio: profile.bio,
+    academicGpa: profile.academicGpa?.gpa === undefined ? null : profile.academicGpa,
     avatarUrl: profile.avatar?.key ? await storage.get_signed_url(profile.avatar.key) : null,
     updatedAt: profile.updatedAt,
 });
@@ -31,15 +32,27 @@ const get_my_profile = async (user_id) => {
     return to_public_profile(profile);
 };
 
-const update_my_profile = async (user_id, { bio } = {}) => {
-    if (bio === undefined) {
+const update_my_profile = async (user_id, { bio, academicGpa } = {}) => {
+    if (bio === undefined && academicGpa === undefined) {
         throw new BadRequestError('Nothing to update');
     }
-    if (typeof bio !== 'string') {
+    if (bio !== undefined && typeof bio !== 'string') {
         throw new BadRequestError('bio must be a string');
     }
+    if (academicGpa !== undefined) {
+        const { gpa, credits, system } = academicGpa || {};
+        const maxGpa = system === '4' ? 4 : system === '5' ? 5 : null;
+        if (
+            !maxGpa ||
+            !Number.isFinite(gpa) || gpa < 0 || gpa > maxGpa ||
+            !Number.isFinite(credits) || credits < 0 || credits > 400
+        ) {
+            throw new BadRequestError('Enter a valid GPA, credit hours, and GPA system');
+        }
+    }
     const profile = await get_or_create_profile(user_id);
-    profile.bio = bio;
+    if (bio !== undefined) profile.bio = bio;
+    if (academicGpa !== undefined) profile.academicGpa = academicGpa;
     await profile.save(); // maxlength validator بيشتغل هنا
     return to_public_profile(profile);
 };

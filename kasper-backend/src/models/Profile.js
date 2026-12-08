@@ -24,6 +24,11 @@ const profileSchema = new mongoose.Schema(
             maxlength: [300, 'Bio cannot exceed 300 characters'],
             default: '',
         },
+        academicGpa: {
+            gpa: { type: Number, min: 0 },
+            credits: { type: Number, min: 0, max: 400 },
+            system: { type: String, enum: ['4', '5'] },
+        },
         // بنخزن الـ key بس، مش اللينك (اللينك بيتولد وقت القراءة)
         avatar: { type: avatarSchema, default: null },
     },
