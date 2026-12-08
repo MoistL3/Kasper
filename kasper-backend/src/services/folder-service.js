@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const crypto = require('crypto');
 const { Folder } = require('../models/Folder.js');
 const { FolderFile } = require('../models/FolderFile.js');
+const { PendingFolderFile } = require('../models/PendingFolderFile.js');
 const { User, DEFAULT_STORAGE_LIMIT } = require('../models/User.js');
 const storage = require('./storage-service.js');
 const { get_study_file_type } = require('../utils/file-type.js');
@@ -130,23 +131,34 @@ const parse_upload_metadata = (metadata = {}) => {
         );
     }
 
-    return { name, content_type: detected.mimetype, size: fileSize, folder_id: folderId };
+    const extension = name.slice(name.lastIndexOf('.'));
+    return { name, content_type: detected.mimetype, extension, size: fileSize, folder_id: folderId };
 };
 
-const assert_valid_upload_key = (key, user_id, folder_id, name) => {
-    const prefix = `folders/${user_id}/${folder_id}/`;
-    if (typeof key !== 'string' || !key.startsWith(prefix)) {
+const assert_valid_upload_key = (key, extension) => {
+    if (typeof key !== 'string' || !key.startsWith('files/')) {
         throw new BadRequestError('Invalid upload key');
     }
-    const suffix = key.slice(prefix.length);
+    const suffix = key.slice('files/'.length);
     if (
-        suffix.length <= 37 ||
-        suffix[36] !== '-' ||
-        !UUID_PATTERN.test(suffix.slice(0, 36)) ||
-        suffix.slice(37) !== name
+        suffix.length !== 36 + extension.length ||
+        suffix.slice(36) !== extension ||
+        !UUID_PATTERN.test(suffix.slice(0, 36))
     ) {
         throw new BadRequestError('Invalid upload key');
     }
+};
+
+const is_legacy_upload_key = (key, user_id, folder_id, name) => {
+    const prefix = `folders/${user_id}/${folder_id}/`;
+    if (typeof key !== 'string' || !key.startsWith(prefix)) return false;
+    const suffix = key.slice(prefix.length);
+    return (
+        suffix.length > 37 &&
+        suffix[36] === '-' &&
+        UUID_PATTERN.test(suffix.slice(0, 36)) &&
+        suffix.slice(37) === name
+    );
 };
 
 // ---------- Folders ----------
@@ -219,6 +231,7 @@ const delete_folder = async (user_id, folder_id) => {
     // DB first, then storage (best effort): a failed cleanup leaves an orphan, never a dead record
     await FolderFile.deleteMany({ folder: folder._id });
     await Folder.deleteOne({ _id: folder._id });
+    await PendingFolderFile.deleteMany({ user: user_id, folder: folder._id });
     const released_bytes = files.reduce((total, file) => total + (file.size ?? 0), 0);
     if (released_bytes > 0) {
         await ensure_storage_initialized(user_id);
@@ -268,7 +281,7 @@ const presign_file = async (user_id, metadata) => {
         throw new BadRequestError(`A folder can hold at most ${MAX_FILES_PER_FOLDER} files`);
     }
 
-    const key = `folders/${user_id}/${folder._id}/${crypto.randomUUID()}-${upload.name}`;
+    const key = `files/${crypto.randomUUID()}${upload.extension}`;
     const upload_url = await storage.get_folder_file_upload_url(
         key,
         upload.content_type,
@@ -276,6 +289,15 @@ const presign_file = async (user_id, metadata) => {
         300
     );
     const file_url = await storage.get_file_url(key, upload.name, upload.content_type);
+    await PendingFolderFile.create({
+        user: user_id,
+        folder: folder._id,
+        name: upload.name,
+        key,
+        contentType: upload.content_type,
+        size: upload.size,
+        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+    });
 
     return {
         uploadUrl: upload_url,
@@ -289,7 +311,32 @@ const confirm_file = async (user_id, metadata = {}) => {
     const upload = parse_upload_metadata(metadata);
     const folder = await find_folder(user_id, upload.folder_id);
     const key = metadata.s3Key;
-    assert_valid_upload_key(key, user_id, folder._id, upload.name);
+    const legacy_key = is_legacy_upload_key(key, user_id, folder._id, upload.name);
+    if (!legacy_key) assert_valid_upload_key(key, upload.extension);
+
+    const existing = await FolderFile.findOne({ user: user_id, folder: folder._id, key });
+    if (existing) {
+        if (existing.size !== upload.size || existing.name !== upload.name) {
+            throw new BadRequestError('Upload metadata does not match the stored file');
+        }
+        const { storage: user_storage } = await get_user_storage(user_id);
+        return { file: await to_public_file(existing), storage: user_storage };
+    }
+
+    const pending = legacy_key
+        ? null
+        : await PendingFolderFile.findOne({
+              user: user_id,
+              folder: folder._id,
+              name: upload.name,
+              key,
+              contentType: upload.content_type,
+              size: upload.size,
+              expiresAt: { $gt: new Date() },
+          });
+    if (!legacy_key && !pending) {
+        throw new BadRequestError('Upload was not authorized or has expired');
+    }
 
     let head;
     try {
@@ -302,15 +349,6 @@ const confirm_file = async (user_id, metadata = {}) => {
     }
     if (head.ContentLength !== upload.size) {
         throw new BadRequestError('Uploaded file size does not match the declared size');
-    }
-
-    const existing = await FolderFile.findOne({ user: user_id, folder: folder._id, key });
-    if (existing) {
-        if (existing.size !== upload.size || existing.name !== upload.name) {
-            throw new BadRequestError('Upload metadata does not match the stored file');
-        }
-        const { storage: user_storage } = await get_user_storage(user_id);
-        return { file: await to_public_file(existing), storage: user_storage };
     }
 
     if ((await FolderFile.countDocuments({ folder: folder._id })) >= MAX_FILES_PER_FOLDER) {
@@ -350,6 +388,7 @@ const confirm_file = async (user_id, metadata = {}) => {
         );
         throw error;
     }
+    if (pending) await PendingFolderFile.deleteOne({ _id: pending._id });
     return {
         file: await to_public_file(record),
         storage: to_public_storage(user),

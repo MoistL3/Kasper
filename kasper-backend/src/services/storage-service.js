@@ -48,7 +48,7 @@ const delete_object = async (key) => {
     await s3.send(new DeleteObjectCommand({ Bucket: getBucket(), Key: key }));
 };
 
-const get_signed_url = (key, ttl_seconds = 3600) =>
+const get_signed_url = (key, ttl_seconds = 604800) =>
     getSignedUrl(s3, new GetObjectCommand({ Bucket: getBucket(), Key: key }), {
         expiresIn: ttl_seconds,
     });
@@ -61,7 +61,7 @@ const encode_filename = (name) =>
     );
 
 // Signed URL that opens the file in the browser (PDF / images) or downloads it with its real name
-const get_file_url = (key, filename, mimetype, ttl_seconds = 3600) =>
+const get_file_url = (key, filename, mimetype, ttl_seconds = 604800) =>
     getSignedUrl(
         s3,
         new GetObjectCommand({

@@ -8,6 +8,7 @@ const { Task } = require('../models/Task.js');
 const { Review } = require('../models/Review.js');
 const { Folder } = require('../models/Folder.js');
 const { FolderFile } = require('../models/FolderFile.js');
+const { PendingFolderFile } = require('../models/PendingFolderFile.js');
 const { RecentActivity } = require('../models/RecentActivity.js');
 const { MathConversation } = require('../models/MathConversation.js');
 const { MathMessage } = require('../models/MathMessage.js');
@@ -372,6 +373,7 @@ const delete_account = async (user_id, { password } = {}) => {
         Task.deleteMany({ user: user_id }),
         Review.deleteMany({ user: user_id }),
         FolderFile.deleteMany({ user: user_id }),
+        PendingFolderFile.deleteMany({ user: user_id }),
         Folder.deleteMany({ user: user_id }),
         RecentActivity.deleteMany({ user: user_id }),
         MathMessage.deleteMany({ user: user_id }),

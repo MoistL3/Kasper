@@ -1,5 +1,6 @@
 const request = require('supertest');
 const mongoose = require('mongoose');
+const { randomUUID } = require('crypto');
 
 jest.mock('../src/services/storage-service.js');
 
@@ -26,7 +27,7 @@ const makeFile = async (user, folder, overrides = {}) => {
         user: user._id,
         folder: folder._id,
         name: 'notes.pdf',
-        key: `folders/${user._id}/${folder._id}/${new mongoose.Types.ObjectId()}.pdf`,
+        key: `folders/${user._id}/${folder._id}/${randomUUID()}-${overrides.name ?? 'notes.pdf'}`,
         contentType: 'application/pdf',
         size: 123,
         ...overrides,
@@ -369,18 +370,23 @@ describe('Folders API', () => {
 
             expect(res.status).toBe(200);
             expect(res.body.data).toMatchObject({
-                uploadUrl: expect.stringContaining('https://upload.test/folders/'),
-                s3Key: expect.stringMatching(
-                    new RegExp(`^folders/${user._id}/${folder._id}/[0-9a-f-]+-lecture\\.pdf$`)
-                ),
-                fileUrl: expect.stringContaining('https://storage.test/folders/'),
+                uploadUrl: expect.stringContaining('https://upload.test/files/'),
+                s3Key: expect.stringMatching(/^files\/[0-9a-f-]{36}\.pdf$/),
+                fileUrl: expect.stringContaining('https://storage.test/files/'),
                 contentType: 'application/pdf',
             });
+            expect(res.body.data.s3Key).not.toContain(String(user._id));
+            expect(res.body.data.s3Key).not.toContain(String(folder._id));
             expect(storage.get_folder_file_upload_url).toHaveBeenCalledWith(
                 res.body.data.s3Key,
                 'application/pdf',
                 PDF.length,
                 300
+            );
+            expect(storage.get_file_url).toHaveBeenCalledWith(
+                res.body.data.s3Key,
+                'lecture.pdf',
+                'application/pdf'
             );
         });
 
@@ -421,7 +427,18 @@ describe('Folders API', () => {
                 fileName: 'Ã©.pdf',
             });
             expect(res.status).toBe(200);
-            expect(res.body.data.s3Key).toMatch(/-Ã©\.pdf$/);
+            expect(res.body.data.s3Key).toMatch(/^files\/[0-9a-f-]{36}\.pdf$/);
+        });
+
+        it('preserves the original extension casing in the opaque S3 key', async () => {
+            const { user, authorization } = await createUser();
+            const folder = await makeFolder(user);
+            const res = await presignFile(authorization, {
+                ...PDF_META(folder._id),
+                fileName: 'lecture.PDF',
+            });
+            expect(res.status).toBe(200);
+            expect(res.body.data.s3Key).toMatch(/^files\/[0-9a-f-]{36}\.PDF$/);
         });
 
         it('rejects missing metadata and files over the 100MB maximum', async () => {
@@ -528,6 +545,18 @@ describe('Folders API', () => {
                 s3Key: 'folders/another-user/folder/upload.pdf',
             });
             expect(res.status).toBe(400);
+            expect(storage.head_object).not.toHaveBeenCalled();
+        });
+
+        it('rejects an opaque key not issued to the authenticated user', async () => {
+            const { user, authorization } = await createUser();
+            const folder = await makeFolder(user);
+            const res = await confirmFile(authorization, {
+                ...PDF_META(folder._id),
+                s3Key: `files/${randomUUID()}.pdf`,
+            });
+            expect(res.status).toBe(400);
+            expect(res.body.message).toMatch(/not authorized or has expired/i);
             expect(storage.head_object).not.toHaveBeenCalled();
         });
 
