@@ -63,7 +63,9 @@
 
 ## System Architecture
 
-<!-- TODO: Add system architecture diagram here -->
+<div align="center">
+  <img src="./architecture.png" alt="Kasper System Architecture" width="100%" />
+</div>
 
 ---
 
