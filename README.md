@@ -2,14 +2,16 @@
 
 # Kasper
 
-**A full-stack workspace platform with secure JWT authentication, Role-Based Access Control (RBAC), and S3-backed user profile management.**
+**A full-stack academic workspace for university students: secure JWT/RBAC authentication, S3-backed file management, planning tools, and an AI math tutor.**
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-violet.svg)](./LICENSE)
-[![Node.js](https://img.shields.io/badge/Node.js-Express%205-339933?logo=nodedotjs&logoColor=white)](https://expressjs.com/)
-[![React](https://img.shields.io/badge/React-19%20%2B%20Vite-61DAFB?logo=react&logoColor=black)](https://react.dev/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-v4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
-[![MongoDB](https://img.shields.io/badge/MongoDB-7-47A248?logo=mongodb&logoColor=white)](https://www.mongodb.com/)
-[![LocalStack](https://img.shields.io/badge/AWS%20S3-LocalStack-FF9900?logo=amazonaws&logoColor=white)](https://localstack.cloud/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-7c3aed?style=for-the-badge)](./LICENSE)
+[![Node.js](https://img.shields.io/badge/Node.js-Express_5-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://expressjs.com/)
+[![React](https://img.shields.io/badge/React-19_+_Vite-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![MongoDB](https://img.shields.io/badge/MongoDB-7-47A248?style=for-the-badge&logo=mongodb&logoColor=white)](https://www.mongodb.com/)
+[![AWS](https://img.shields.io/badge/AWS-EC2_%26_S3-FF9900?style=for-the-badge&logo=amazonaws&logoColor=white)](https://aws.amazon.com/)
+[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://docs.docker.com/compose/)
+[![CI/CD](https://img.shields.io/badge/CI%2FCD-GitHub_Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white)](./.github/workflows/ci-cd.yml)
 
 </div>
 
@@ -17,151 +19,125 @@
 
 ## Table of Contents
 
-- [Overview](#overview)
-- [Key Features](#key-features)
-- [Tech Stack](#tech-stack)
-- [Project Structure](#project-structure)
-- [Getting Started](#getting-started)
-  - [Prerequisites](#prerequisites)
-  - [1. Infrastructure Setup (Docker)](#1-infrastructure-setup-docker)
-  - [2. Backend Setup](#2-backend-setup)
-  - [3. Frontend Setup](#3-frontend-setup)
+- [Overview & Key Features](#overview--key-features)
+- [System Architecture](#system-architecture)
+- [Cloud Infrastructure & Deployment](#cloud-infrastructure--deployment)
+- [CI/CD Pipeline](#cicd-pipeline)
+- [Prerequisites](#prerequisites)
 - [Environment Variables](#environment-variables)
-- [API Reference](#api-reference)
+- [Getting Started (Local Development)](#getting-started-local-development)
 - [Testing & API Collection](#testing--api-collection)
-- [Security Highlights](#security-highlights)
+- [Project Structure](#project-structure)
 - [License](#license)
 
 ---
 
-## Overview
+## Overview & Key Features
 
-**Kasper** is a modern, full-stack web application built with a clean separation of concerns across a Node.js/Express REST API and a React single-page application. It provides complete user onboarding, session persistence, and profile customization—including secure avatar uploads to AWS S3 (emulated locally via **LocalStack**) with time-limited presigned URLs.
+**Kasper** is a single workspace where a student keeps course material, tasks, a class schedule, GPA calculations, and an AI math assistant. It is a React single-page application backed by a layered Express 5 REST API (routes → controllers → services → Mongoose models), deployed as two Docker containers on AWS.
 
----
+### Accounts & Security
+- **Email-verified registration:** a 6-digit code is emailed on sign-up. Only an HMAC of `email:code` is stored; codes expire after 10 minutes, allow 5 attempts, and resends have a 60 s cooldown.
+- **JWT sessions** with bcrypt (12 rounds) password hashing, plus change-password (with notification email) and password-confirmed account deletion that also removes the user's data and S3 objects.
+- **Role-based access control:** `student`, `lead`, and `admin` roles through reusable `protect` / `restrictTo` / `require_admin` middleware. Admin access requires a verified email that is on the `ADMIN_EMAILS` allow-list, so registration can never self-assign a role.
+- **Hardening:** `helmet` (CSP and security headers), exact-match CORS allow-list, per-IP/email and per-user in-memory rate limiting, NoSQL-injection type checks on all auth inputs, magic-byte validation for uploaded images, structured JSON request logs with `X-Request-ID`, graceful shutdown, and fail-fast production environment validation.
 
-## Key Features
+### Study Workspace
+- **Folders & files:** Drive-style UI (context menu, "New" menu, search) for organising course material. Supports PDF, Word, PowerPoint, Excel, images, and text/Markdown files, up to 100 MB per file, with a per-user storage quota (100 MB by default), 50 folders per user, and 100 files per folder.
+- **Direct-to-S3 uploads:** the browser uploads straight to S3 with a short-lived presigned `PUT`. The API never buffers study files, then confirms the object with `HeadObject` (size check) before recording it and charging quota. Unconfirmed uploads expire through a TTL-indexed `PendingFolderFile` collection.
+- **Tasks:** deadlines, priorities, completion tracking, overdue highlighting.
+- **Schedule:** upload a timetable image (JPEG/PNG/WebP, 5 MB) and keep free-form notes.
+- **GPA calculator:** 4.0 and 5.0 grading systems, semester and cumulative GPA, configurable grade bands in `config/gpa-scales.js`.
+- **Math AI assistant:** persistent conversations (English and Arabic), step-by-step solutions rendered with KaTeX, optional photo input (up to 3 images stored in S3), LaTeX document preview, and print/save-as-PDF. Works with any OpenAI-compatible provider with primary, fallback, and vision providers, and per-user minute/day limits.
+- **Profile:** bio, avatar (S3), and an academic GPA summary.
+- **Recently opened:** the home page lists the last 6 pages, folders, and files the user visited.
+- **Review & Feedback:** star rating, category (general / bug / suggestion), and optional page reference.
 
-- **Authentication & Session Management:**
-  - User registration and login powered by **JWT (JSON Web Tokens)** and **bcryptjs** (12 salt rounds).
-  - Automatic session restoration on page reload via `/api/auth/me` and Axios request interceptors.
-  - Protected and public route guards (`ProtectedRoute`, `PublicRoute`) on the client side.
-- **Role-Based Access Control (RBAC):**
-  - Supports `student`, `lead`, and `admin` roles via reusable middleware (`protect` & `restrictTo`).
-  - Privilege escalation prevention during registration (all new users default strictly to `student`).
-- **User Profile & S3 Avatar Storage:**
-  - Lazy profile initialization (`1:1` relationship with User) supporting custom bios (up to 300 characters).
-  - Avatar upload (`JPEG`, `PNG`, `WebP` up to `2MB`) validated via **magic-byte file signature inspection** rather than trusting client headers.
-  - Private S3 bucket storage using **presigned GET URLs** (1-hour TTL) and atomic replacement/cleanup of old objects.
-- **Direct-to-S3 Folder Uploads:**
-  - Study files upload from the browser using short-lived S3 presigned PUT URLs, with no server-side file buffering.
-  - Per-file and per-user storage quotas are verified before presigning and again against the S3 object size at confirmation.
-- **Developer Experience & Quality Assurance:**
-  - One-command local infrastructure (`MongoDB 7` + `LocalStack S3` with auto-initialized bucket) via Docker Compose.
-  - Automated unit & integration test suite using **Jest**, **Supertest**, and **MongoDB Memory Server**.
-  - Ready-to-run **Bruno API Collection** covering positive, negative, and security edge cases.
-
----
-
-## Tech Stack
-
-| Layer | Technologies |
-| :--- | :--- |
-| **Frontend** | React 19, Vite 8, React Router v7, Tailwind CSS v4, Axios, Lucide React |
-| **Backend** | Node.js, Express 5, Mongoose 8, JSON Web Token (`jsonwebtoken`), `bcryptjs`, Multer |
-| **Storage & DB** | MongoDB 7, AWS SDK v3 (`@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner`), LocalStack |
-| **Testing & API** | Jest 30, Supertest, `mongodb-memory-server`, Bruno API Client |
-| **DevOps** | Docker & Docker Compose |
+### Admin Dashboard
+- Platform statistics (users, verified users, 7-day activity, folders, files, tasks, reviews, stored bytes).
+- Searchable, paginated user list with read-only inspection of a user's folders, files, tasks, schedule, and reviews.
+- Enable or disable accounts (a disabled user is rejected on their next request).
+- Audit log recording every admin read or action: who, what, and whose data.
 
 ---
 
-## Project Structure
+## System Architecture
 
-```text
-moistl3-kasper/
-├── docker-compose.yml              # MongoDB 7 & LocalStack (S3) services
-├── LICENSE                         # MIT License
-├── localstack/
-│   └── init/
-│       └── 1-create-bucket.sh      # Auto-creates 'kasper-avatars' bucket on startup
-├── kasper-backend/                 # Express 5 REST API
-│   ├── .env.example                # Environment variable template
-│   ├── package.json
-│   ├── src/
-│   │   ├── app.js                  # Express app, routes & error middleware setup
-│   │   ├── server.js               # Entry point & DB connection bootstrap
-│   │   ├── config/                 # MongoDB & AWS S3 client configuration
-│   │   ├── controllers/            # HTTP request/response handlers
-│   │   ├── middlewares/            # Auth (JWT/RBAC), Multer upload & central error handler
-│   │   ├── models/                 # Mongoose schemas (User, Profile)
-│   │   ├── routes/                 # Express route definitions
-│   │   ├── services/               # Business logic (auth, profile, S3 storage)
-│   │   └── utils/                  # Custom error classes & magic-byte image detector
-│   └── tests/                      # Jest + Supertest integration & unit tests
-├── kasper-frontend/                # React 19 + Vite + Tailwind v4 SPA
-│   ├── package.json
-│   ├── vite.config.js
-│   └── src/
-│       ├── api/                    # Axios instance & profile API client
-│       ├── components/             # Layout, Avatar, RouteGuards & UI primitives
-│       ├── context/                # AuthContext & ProfileContext state management
-│       └── pages/                  # Login, Register & Profile views
-└── kasper-api-collection/          # Bruno API test suite & local environment
-    ├── bruno.json
-    ├── environments/local.bru
-    ├── health/
-    └── auth/
-```
+<div align="center">
+  <img src="./architecture.png" alt="Kasper System Architecture" width="100%" />
+</div>
 
 ---
 
-## Getting Started
+## Cloud Infrastructure & Deployment
 
-### Prerequisites
+Production runs on a single **AWS EC2 (Ubuntu)** instance orchestrated by **Docker Compose** (`docker-compose.yml`):
 
-- **Node.js** `>= 20.x` (required for native `--watch` flag and Express 5 / Vite 8)
-- **Docker** & **Docker Compose**
-- **Git**
+| Service | Image | Role |
+| :--- | :--- | :--- |
+| `backend` | `node:22-alpine` (non-root user) | Express API on internal port `3000`, not published to the host. Docker `HEALTHCHECK` calls `/api/health`, which pings MongoDB. |
+| `frontend` | multi-stage: Node build → `nginx:alpine` | Serves the Vite build with SPA fallback, proxies `/api/*` to `backend`, caches hashed assets, and publishes port `80`. It starts only after the backend reports healthy. |
 
-### 1. Infrastructure Setup (Docker)
+Other managed pieces:
 
-Clone the repository and spin up **MongoDB** and **LocalStack (S3)** from the project root:
+- **Database:** MongoDB 7 (MongoDB Atlas in production).
+- **Configuration:** a single `.env` next to `docker-compose.yml` on the server (`env_file`), never committed or baked into images. `NODE_ENV=production` triggers startup validation and refuses placeholder secrets, a short `JWT_SECRET`, a localhost `MONGO_URI`, a custom S3 endpoint, or an empty CORS allow-list.
+- **Proxy awareness:** `TRUST_PROXY_HOPS` must match the number of reverse proxies in front of the API so rate limiting sees real client IPs. The backend port must be reachable only from the proxy.
+- **TLS:** not bundled in `docker-compose.yml`; terminate HTTPS in front of the stack and update `CORS_ORIGIN`, `FRONTEND_URL`, and `TRUST_PROXY_HOPS` accordingly.
+- **Dynamic DNS:** the app is addressed through **DuckDNS** (`kasper-app.duckdns.org`). An `@reboot` cron job on the instance calls the DuckDNS update API so the record follows the instance's public IP, for example:
+  ```cron
+  @reboot curl -fsS "https://www.duckdns.org/update?domains=kasper-app&token=<DUCKDNS_TOKEN>&ip=" >/dev/null
+  ```
 
-```bash
-git clone https://github.com/MoistL3/Kasper.git
-cd Kasper
-docker compose up -d
-```
+### AWS S3 Storage Model
 
-> **Note:** On startup, LocalStack automatically executes `localstack/init/1-create-bucket.sh` to create the `kasper-avatars` S3 bucket.
-> - MongoDB runs on `localhost:27018`
-> - LocalStack S3 runs on `localhost:4567`
-> - The local bucket permits browser uploads from `http://localhost:5173`.
+- The bucket is **private** (Block All Public Access). Objects are never exposed by URL.
+- **Opaque keys:** study files are stored as `files/<uuid><ext>`. The key contains no user ID, folder ID, or original file name. Ownership, folder, display name, size, and content type live in MongoDB (`FolderFile`), and every query is scoped to the authenticated user.
+- **Presigned URLs:** uploads use a 5-minute presigned `PUT` bound to the declared content type and length. Downloads use presigned `GET` URLs valid for up to 7 days (SigV4 maximum), generated at read time with `ResponseContentDisposition: inline; filename*=UTF-8''…` so files open in the browser or save with their real (including Arabic) names.
+- **Avatars, schedule images, and math images** use typed prefixes (`avatars/`, `schedules/`, `math/`) and the same private/presigned model.
+- **Credentials:** on EC2 the SDK uses the instance's **IAM role** (no access keys in `.env`). The role needs only `s3:PutObject`, `s3:GetObject`, and `s3:DeleteObject` on `arn:aws:s3:::<bucket>/*` (plus `s3:ListBucket` if you want 404 instead of 403 for missing keys). If the instance enforces IMDSv2, set the metadata hop limit to 2 so containers can reach it.
+- **CORS:** because the browser uploads directly, the bucket must allow the frontend origin. Presigned URLs authorise the upload; CORS only lets the browser send it:
+  ```json
+  [
+    {
+      "AllowedOrigins": ["https://your-frontend-origin"],
+      "AllowedMethods": ["PUT", "GET", "HEAD"],
+      "AllowedHeaders": ["Content-Type"],
+      "ExposeHeaders": ["ETag"],
+      "MaxAgeSeconds": 3000
+    }
+  ]
+  ```
+- **Cleanup:** deleting a file, folder, or account removes the corresponding objects (best effort; the database is the source of truth), and failed confirmations roll back the quota and delete the orphaned object.
 
-For production, configure the S3 bucket CORS policy to allow `PUT` from the exact frontend origin, with `Content-Type` allowed. Presigned URLs authorize the upload; CORS only enables the browser to send it.
+---
 
-### 2. Backend Setup
+## CI/CD Pipeline
 
-```bash
-cd kasper-backend
-npm install
-cp .env.example .env
-npm run dev
-```
+Defined in [`.github/workflows/ci-cd.yml`](./.github/workflows/ci-cd.yml) with GitHub Actions:
 
-The API server will start on `http://localhost:3000`.
+| Stage | Trigger | What it does |
+| :--- | :--- | :--- |
+| **Backend** | pull requests and pushes to `main` | Node 22, `npm ci`, Jest + Supertest suite against an in-memory MongoDB (`npm run test:ci`). |
+| **Frontend** | pull requests and pushes to `main` | Node 22, `npm ci`, ESLint, and a production Vite build. |
+| **Deploy** | push to `main`, only after both jobs pass | Opens an SSH session to the EC2 instance, syncs the checkout to `origin/main`, rebuilds and restarts the containers (`docker compose up -d --build`), and prunes dangling images. Runs in the `production` environment with a concurrency lock so deploys never overlap. |
+| **Smoke test** | after deploy | Polls `/api/health` with retries; the run fails if the API or its database connection is not healthy. |
 
-### 3. Frontend Setup
+SSH credentials are stored as GitHub Actions repository secrets. Server-side `.env` files are never touched by the pipeline.
 
-Open a new terminal window:
+---
 
-```bash
-cd kasper-frontend
-npm install
-npm run dev
-```
+## Prerequisites
 
-The React application will be available at `http://localhost:5173`.
+| Tool | Version | Notes |
+| :--- | :--- | :--- |
+| Node.js | 22 LTS (≥ 20.19 works) | Matches the Docker images and CI. Required by Vite 8 and Express 5. |
+| npm | bundled with Node | Lockfiles are committed; use `npm ci` in CI/Docker. |
+| Docker + Docker Compose v2 | recent | Production-style run and local infrastructure. |
+| MongoDB | 7 | Atlas, or a local container. |
+| S3 bucket | n/a | A real AWS bucket for production-style runs, or **LocalStack** for local development. |
+| SMTP server | n/a | Required for the verification email. **Mailpit** works locally. |
+| LLM API key | optional | Only needed for the Math AI assistant. |
 
 ---
 
@@ -169,105 +145,163 @@ The React application will be available at `http://localhost:5173`.
 
 ### Backend (`kasper-backend/.env`)
 
-| Variable | Description | Default / Example |
-| :--- | :--- | :--- |
-| `PORT` | Port for the Express server | `3000` |
-| `MONGO_URI` | MongoDB connection URI | `mongodb://admin:kasper_dev_password@localhost:27018/kasper?authSource=admin` |
-| `JWT_SECRET` | Secret key used to sign JWT tokens | `change_me_to_a_long_random_string` |
-| `JWT_EXPIRES_IN` | Token expiration duration | `1d` |
-| `NODE_ENV` | Runtime environment | `development` |
-| `CORS_ORIGIN` | Comma-separated allowed frontend origins | `http://localhost:5173` |
-| `FRONTEND_URL` | Alternative single allowed frontend origin | `http://localhost:5173` |
-| `TRUST_PROXY_HOPS` | Number of reverse proxies in front of the app | `0` in development, `1` in production |
-| `SHUTDOWN_TIMEOUT_MS` | Graceful shutdown timeout in milliseconds | `8000` |
-| `AWS_REGION` | AWS S3 region | `us-east-1` |
-| `AWS_S3_BUCKET` | Target S3 bucket name | `kasper-avatars` |
-| `AWS_S3_ENDPOINT` | Custom S3 endpoint for LocalStack only | `http://localhost:4567` |
-| `AWS_ACCESS_KEY_ID` | AWS / LocalStack access key | `test` |
-| `AWS_SECRET_ACCESS_KEY` | AWS / LocalStack secret key | `test` |
+Templates: `.env.example` (development) and `.env.production.example` (production). In Docker Compose the same variables go in a root-level `.env`.
 
-### Frontend (`kasper-frontend/.env` — *Optional*)
-
-| Variable | Description | Default |
+| Variable | Example | Description |
 | :--- | :--- | :--- |
-| `VITE_API_URL` | Base URL for backend API requests | `/api` |
+| `NODE_ENV` | `production` | `production` enables strict startup validation. |
+| `PORT` | `3000` | API port. |
+| `MONGO_URI` | `mongodb+srv://<user>:<pass>@<cluster>/kasper` | MongoDB connection string. URL-encode special characters in the password. Must not be localhost in production. |
+| `JWT_SECRET` | `<output of openssl rand -hex 48>` | JWT signing and verification-code HMAC key. Min. 32 characters in production. |
+| `JWT_EXPIRES_IN` | `1d` | Token lifetime. |
+| `ADMIN_EMAILS` | `you@example.com` | Comma-separated allow-list of admin emails (must also be verified). |
+| `CORS_ORIGIN` / `FRONTEND_URL` | `https://app.example.com` | Allowed browser origin(s), comma-separated, with no trailing slash. At least one is required in production. |
+| `TRUST_PROXY_HOPS` | `1` | Number of reverse proxies in front of the API. |
+| `SHUTDOWN_TIMEOUT_MS` | `8000` | Graceful shutdown limit (1000–60000), kept below the container stop grace period. |
+| `MONGOOSE_DEBUG` | `false` | Logs every query. Keep `false` in production. |
+| `AWS_REGION` | `us-east-1` | S3 region. |
+| `AWS_S3_BUCKET` | `my-kasper-bucket` | Bucket name. |
+| `AWS_S3_ENDPOINT` | `http://localhost:4567` | **Development only** (LocalStack). Must be unset in production. |
+| `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | `test` / `test` | LocalStack values for development. In production use an IAM role and leave both unset. |
+| `SMTP_HOST` / `SMTP_PORT` | `smtp.gmail.com` / `587` | SMTP server. Mailpit locally: `127.0.0.1` / `1025`. |
+| `SMTP_SECURE` | `false` | `true` only for port 465. STARTTLS is enforced when credentials are set. |
+| `SMTP_USER` / `SMTP_PASS` | `<user>` / `<app password>` | SMTP credentials (empty for Mailpit). |
+| `MAIL_FROM` | `"Kasper <no-reply@example.com>"` | Sender. Quote the value because it contains spaces and `<>`. |
+| `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` | `https://api.groq.com/openai/v1` / `<key>` / `openai/gpt-oss-120b` | Primary OpenAI-compatible provider for the Math AI. |
+| `LLM_REASONING_EFFORT`, `LLM_MAX_TOKENS` | `medium`, `3000` | Optional tuning for the primary provider. |
+| `LLM_FALLBACK_*` | n/a | Optional fallback provider (`BASE_URL`, `API_KEY`, `MODEL`, `MAX_TOKENS`) tried when the primary fails or is rate-limited. |
+| `LLM_VISION_*` | n/a | Vision-capable provider (`BASE_URL`, `API_KEY`, `MODEL`, `MAX_TOKENS`) used only when a question includes images. Without it, image questions return `503`. |
+| `MATH_RATE_LIMIT_PER_MIN`, `MATH_DAILY_LIMIT` | `8`, `60` | Per-user Math AI limits. |
+| `AUTH_REGISTER_LIMIT`, `AUTH_LOGIN_LIMIT`, `AUTH_VERIFY_LIMIT`, `AUTH_RESEND_LIMIT`, `AUTH_ME_LIMIT`, `AUTH_PASSWORD_LIMIT`, `AUTH_DELETE_LIMIT` | `5`, `10`, `20`, `3`, `60`, `5`, `3` | Auth rate-limit budgets (per IP + email, or per signed-in user). |
+
+### Frontend (`kasper-frontend/.env`)
+
+| Variable | Example | Description |
+| :--- | :--- | :--- |
+| `VITE_API_URL` | `http://localhost:3000/api` | API base URL, **inlined at build time**. In Docker it is passed as a build arg and set to `/api` so nginx proxies to the backend. Changing it requires a rebuild. |
+
+> Never commit `.env` files. Only the `*.example` templates belong in the repository.
 
 ---
 
-## API Reference
+## Getting Started (Local Development)
 
-All protected endpoints require the `Authorization: Bearer <token>` header.
+```bash
+git clone https://github.com/MoistL3/Kasper.git
+cd Kasper
+```
 
-### Health
+### Option A: Docker Compose (production-like)
 
-| Method | Endpoint | Auth | Description |
-| :--- | :--- | :---: | :--- |
-| `GET` | `/api/health` | Public | Check API server health status |
+The root `docker-compose.yml` runs the backend and the nginx-served frontend. It expects an external MongoDB and a real S3 bucket.
 
-### Authentication (`/api/auth`)
+```bash
+cp kasper-backend/.env.production.example .env
+# Edit .env: JWT_SECRET, MONGO_URI, AWS_S3_BUCKET, SMTP_*, ...
+# For a local run also set CORS_ORIGIN=http://localhost, FRONTEND_URL=http://localhost,
+# and provide AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY (an IAM role only exists on EC2).
 
-| Method | Endpoint | Auth | Description |
-| :--- | :--- | :---: | :--- |
-| `POST` | `/api/auth/register` | Public | Register a new `student` account and return a verification result |
-| `POST` | `/api/auth/login` | Public | Authenticate user credentials and return a JWT |
-| `GET` | `/api/auth/me` | Bearer | Retrieve the currently authenticated user's details |
+docker compose up -d --build
+docker compose logs -f backend
+```
 
-### Profile (`/api/profile`)
+The app is served at `http://localhost`; check `http://localhost/api/health`.
 
-| Method | Endpoint | Auth | Description |
-| :--- | :--- | :---: | :--- |
-| `GET` | `/api/profile/me` | Bearer | Get (or lazily initialize) the current user's profile & signed avatar URL |
-| `PATCH` | `/api/profile/me` | Bearer | Update user bio (`max 300 chars`) |
-| `PUT` | `/api/profile/me/avatar` | Bearer | Upload/replace profile avatar (`multipart/form-data`, field: `avatar`) |
-| `DELETE` | `/api/profile/me/avatar` | Bearer | Delete current profile avatar from S3 and profile record |
+### Option B: Manual setup (hot reload)
 
----
+**1. Start local infrastructure** (MongoDB, LocalStack S3 with the bucket auto-created by `localstack/init/1-create-bucket.sh`, and Mailpit for emails):
 
-## Deployment Notes
+```bash
+docker run -d --name kasper-mongo -p 27018:27017 \
+  -e MONGO_INITDB_ROOT_USERNAME=admin -e MONGO_INITDB_ROOT_PASSWORD=kasper_dev_password mongo:7
 
-Set `CORS_ORIGIN` / `FRONTEND_URL` to the exact deployed frontend origin, `SHUTDOWN_TIMEOUT_MS` to keep graceful shutdown below the container stop grace period, and `TRUST_PROXY_HOPS` to the number of reverse proxies in front of the app.
+docker run -d --name kasper-localstack -p 4567:4566 -e SERVICES=s3 \
+  -v "$PWD/localstack/init:/etc/localstack/init/ready.d" localstack/localstack:4.14
 
-Number of reverse proxies in front of the app. The backend port must be reachable ONLY from the proxy (security group / 127.0.0.1 binding), otherwise clients can spoof X-Forwarded-For.
+docker run -d --name kasper-mailpit -p 1025:1025 -p 8025:8025 axllent/mailpit
+```
+
+Verification emails appear at `http://localhost:8025`.
+
+**2. Backend** (`http://localhost:3000`):
+
+```bash
+cd kasper-backend
+npm install
+cp .env.example .env     # defaults already match the containers above
+npm run dev
+```
+
+**3. Frontend** (`http://localhost:5173`), in a second terminal:
+
+```bash
+cd kasper-frontend
+npm install
+cp .env.example .env     # set VITE_API_URL=http://localhost:3000/api if not already set
+npm run dev
+```
+
+To try the admin dashboard, put your email in `ADMIN_EMAILS`, register it through the **Admin** toggle on the sign-up page, verify the emailed code, and restart the backend.
 
 ---
 
 ## Testing & API Collection
 
-### Automated Backend Tests
-
-The backend includes comprehensive unit and integration tests using an in-memory MongoDB instance (`mongodb-memory-server`):
-
 ```bash
-cd kasper-backend
-npm test
+# Backend: Jest + Supertest + mongodb-memory-server (no external services needed)
+cd kasper-backend && npm test
+
+# Frontend: lint and production build
+cd kasper-frontend && npm run lint && npm run build
 ```
 
-Test suites cover:
-- Registration validation, email normalization, duplicate handling (`409`), and role escalation blocking.
-- Login credential verification, `lastLoginAt` tracking, inactive account rejection, and NoSQL injection protection.
-- JWT verification edge cases (expired, tampered, wrong secret, deleted/deactivated user).
-- RBAC middleware (`protect` and `restrictTo`).
+The backend suite covers authentication and email verification, RBAC and the admin API, folders and presigned uploads, tasks, schedule, profile, reviews, the math assistant (including provider fallback and idempotent retries), rate limiting, CORS/trust-proxy behaviour, Helmet headers, request logging, and production environment validation.
 
-### Bruno API Collection
-
-An API test suite is included under `kasper-api-collection/`:
-1. Open [Bruno](https://www.usebruno.com/) and click **Open Collection**.
-2. Select the `kasper-api-collection` directory.
-3. Select the **`local`** environment (`baseUrl: http://localhost:3000`).
-4. Run the `auth` folder sequentially (`01-register` through `11-me-invalid-token`) to execute automated assertions.
+A **[Bruno](https://www.usebruno.com/)** collection lives in `kasper-api-collection/`. Open it, select the `local` environment (`baseUrl: http://localhost:3000`), and run the folders in order. The verify-email request needs the 6-digit code from Mailpit.
 
 ---
 
-## Security Highlights
+## Project Structure
 
-- **NoSQL Injection Mitigation:** Strict runtime `typeof` validation on all user-supplied authentication inputs blocks query operator payloads (e.g., `{"$gt": ""}`).
-- **Magic-Byte File Verification:** Uploaded avatars are inspected at the binary buffer level (`FF D8 FF` for JPEG, `89 50 4E 47` for PNG, `RIFF...WEBP` for WebP) to prevent MIME-type spoofing.
-- **Private Object Storage:** Avatar objects are never exposed publicly; the backend stores only S3 object keys and generates short-lived presigned URLs (`3600s`) on read.
-- **Safe Password Handling:** Passwords are validated for length (`8–72` chars to respect bcrypt's 72-byte ceiling), hashed with 12 rounds, excluded from Mongoose queries by default (`select: false`), and stripped in `toJSON` transforms.
-- **Orphan-Free S3 Uploads:** New avatars are uploaded and persisted to MongoDB before deleting previous S3 objects, with automatic rollback if the database write fails.
+```text
+Kasper/
+├── .github/
+│   └── workflows/
+│       └── ci-cd.yml            # Test, build, deploy, smoke test
+├── docker-compose.yml           # backend + frontend (nginx)
+├── localstack/
+│   └── init/
+│       └── 1-create-bucket.sh   # Creates the S3 bucket in LocalStack
+├── kasper-backend/              # Express 5 REST API
+│   ├── Dockerfile
+│   ├── .env.example
+│   ├── .env.production.example
+│   ├── src/
+│   │   ├── app.js               # Middleware stack, routes, health check
+│   │   ├── server.js            # Bootstrap, graceful shutdown
+│   │   ├── config/              # env validation, db, s3, mail, llm, admin allow-list
+│   │   ├── routes/              # Route definitions and rate limits
+│   │   ├── controllers/         # HTTP handlers
+│   │   ├── services/            # Business logic (auth, folders, storage, math, admin, ...)
+│   │   ├── models/              # Mongoose schemas
+│   │   ├── middlewares/         # auth/RBAC, rate limit, logger, errors, audit, uploads
+│   │   └── utils/               # Errors, file-type and image magic-byte detection
+│   └── tests/                   # Jest + Supertest suites
+├── kasper-frontend/             # React 19 + Vite + Tailwind v4 SPA
+│   ├── Dockerfile               # Build stage → nginx
+│   ├── nginx.conf               # SPA fallback + /api proxy
+│   └── src/
+│       ├── api/                 # Axios client and API modules
+│       ├── components/          # Layout, route guards, math/LaTeX rendering, UI primitives
+│       ├── context/             # Auth and profile state
+│       ├── pages/               # Home, Folders, Tasks, Schedule, GPA, Math AI, Profile, Review, Admin, auth pages
+│       ├── config/              # GPA grade scales
+│       └── utils/               # GPA, search, image, LaTeX helpers
+└── kasper-api-collection/       # Bruno API collection and local environment
+```
 
 ---
 
 ## License
 
-This project is licensed under the **MIT License** — see the [LICENSE](./LICENSE) file for details.
+Released under the **MIT License**. See [LICENSE](./LICENSE).
